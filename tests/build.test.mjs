@@ -1,0 +1,223 @@
+/* Tests for the build: the Cloudflare (--deploy) build must be clean, safe and hidden from search engines before
+   launch, and a launch build must refuse to run until every launch detail is real. */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, existsSync, readdirSync, rmSync, cpSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createHash } from 'node:crypto';
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+/* Builds run as if on a computer, not inside a Cloudflare build or its local server, unless a test says otherwise. */
+const ENV = { ...process.env, WORKERS_CI_BRANCH: '', WRANGLER_COMMAND: '' };
+
+/* A throwaway copy of the project (inside an extra folder), so a test can change site.json or wrangler.jsonc,
+   or point --out somewhere dangerous, without touching the real files. */
+function project({ site = {}, formFrom } = {}) {
+  const outer = mkdtempSync(join(tmpdir(), 'cjo-project-'));
+  const dir = join(outer, 'project');
+  mkdirSync(dir);
+  for (const p of ['build.mjs', 'wrangler.jsonc', 'src', 'public']) cpSync(join(ROOT, p), join(dir, p), { recursive: true });
+  const sitePath = join(dir, 'src', 'site.json');
+  writeFileSync(sitePath, JSON.stringify({ ...JSON.parse(readFileSync(sitePath, 'utf8')), ...site }, null, 2));
+  if (formFrom !== undefined) {
+    const w = join(dir, 'wrangler.jsonc');
+    writeFileSync(w, readFileSync(w, 'utf8').replace(/("FORM_FROM"\s*:\s*)"[^"]*"/, `$1"${formFrom}"`));
+  }
+  const run = (args, env = {}) => {
+    try {
+      const log = execFileSync(process.execPath, [join(dir, 'build.mjs'), ...args], { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], env: { ...ENV, ...env } });
+      return { ok: true, log };
+    } catch (err) {
+      return { ok: false, log: `${err.stdout || ''}${err.stderr || ''}` };
+    }
+  };
+  return { dir, outer, run, read: (f) => readFileSync(join(dir, 'dist', f), 'utf8'), cleanup: () => rmSync(outer, { recursive: true, force: true }) };
+}
+
+/* The site as it stands before launch. Tests use this, not the real src/site.json, so they still pass after launch. */
+const PRELAUNCH = { live: false, forms: 'preview', baseUrl: '' };
+
+const LAUNCH = {
+  ein: '00-0000000',
+  email: 'hello@example.org',
+  mailingAddress: 'PO Box 1, Georgetown, TX 78627',
+  baseUrl: 'https://example.org',
+  turnstileSiteKey: '0x4AAAAAAAexample',
+  forms: 'live',
+  live: true,
+};
+
+test('the review build is unchanged: .html links, no host files', () => {
+  const p = project({ site: PRELAUNCH });
+  try {
+    const r = p.run(['--out', 'dist']);
+    assert.ok(r.ok, r.log);
+    assert.match(r.log, /\(review\)/);
+    assert.match(p.read('index.html'), /href="give\.html"/);
+    assert.match(p.read('index.html'), /href="\.\.\/index\.html">Launch plan/);
+    assert.equal(existsSync(join(p.dir, 'dist', '_headers')), false);
+    assert.equal(existsSync(join(p.dir, 'dist', 'robots.txt')), false);
+  } finally { p.cleanup(); }
+});
+
+test('the deploy build before launch: clean links, security headers, kept out of search', () => {
+  const p = project({ site: PRELAUNCH });
+  try {
+    const r = p.run(['--deploy', '--out', 'dist']);
+    assert.ok(r.ok, r.log);
+    const b = { log: r.log, out: join(p.dir, 'dist'), page: p.read };
+    assert.match(b.log, /\(review, for Cloudflare\)/);
+    assert.match(b.log, /Still to add before launch: Domain to add/);
+    for (const file of readdirSync(b.out).filter((f) => f.endsWith('.html'))) {
+      const html = b.page(file);
+      assert.doesNotMatch(html, /\s(?:href|action)="[\w-]+\.html/, `${file} still links to a .html address`);
+      assert.doesNotMatch(html, /\.\.\/index\.html/, `${file} links to the shared draft's launch plan`);
+      assert.match(html, /<meta name="robots" content="noindex">/, `${file} is not marked noindex`);
+    }
+    const home = b.page('index.html');
+    assert.match(home, /href="give"/);
+    assert.match(home, /href="contact\?topic=volunteer#message"/);
+    assert.match(b.page('give.html'), /href="\.\/"/);
+    assert.match(b.page('404.html'), /<head>\n<base href="\/">/);
+    assert.match(b.page('thanks.html'), /<meta name="robots" content="noindex">/);
+    /* Crawlers must be let in, or they never see the noindex and could still list a linked address. */
+    const robots = readFileSync(join(b.out, 'robots.txt'), 'utf8');
+    assert.match(robots, /^User-agent: \*\nAllow: \/$/m);
+    assert.doesNotMatch(robots, /Disallow: \//);
+
+    const headers = readFileSync(join(b.out, '_headers'), 'utf8');
+    assert.match(headers, /^\/\*\n  Content-Security-Policy: default-src 'self';/);
+    assert.match(headers, /X-Robots-Tag: noindex/);
+    assert.match(headers, /frame-ancestors 'none'/);
+    assert.match(headers, /frame-src https:\/\/challenges\.cloudflare\.com https:\/\/\*\.challenges\.cloudflare\.com/);
+    const inline = home.match(/<script>([\s\S]*?)<\/script>/)[1];
+    const hash = createHash('sha256').update(inline, 'utf8').digest('base64');
+    assert.ok(headers.includes(`'sha256-${hash}'`), 'the inline script hash is in the policy');
+    for (const line of headers.split('\n')) assert.ok(line.length <= 2000, 'Cloudflare allows at most 2,000 characters per _headers line');
+  } finally { p.cleanup(); }
+});
+
+test('the production build refuses to run with launch details missing', () => {
+  const p = project({ site: PRELAUNCH });
+  try {
+    const r = p.run(['--production', '--out', 'dist']);
+    assert.equal(r.ok, false, r.log);
+    assert.match(r.log, /Production build stopped/);
+  } finally { p.cleanup(); }
+});
+
+test('a launch build with every detail in place goes live and can be found', () => {
+  const p = project({ site: LAUNCH, formFrom: 'website@example.org' });
+  try {
+    const r = p.run(['--deploy', '--out', 'dist']);
+    assert.ok(r.ok, r.log);
+    assert.match(r.log, /\(production, for Cloudflare\)/);
+    const robots = p.read('robots.txt');
+    assert.match(robots, /Allow: \//);
+    assert.match(robots, /Sitemap: https:\/\/example\.org\/sitemap\.xml/);
+    const sitemap = p.read('sitemap.xml');
+    assert.match(sitemap, /<loc>https:\/\/example\.org\/give<\/loc>/);
+    assert.doesNotMatch(sitemap, /thanks|404|message-not-sent/);
+    assert.doesNotMatch(p.read('_headers'), /X-Robots-Tag/);
+    const home = p.read('index.html');
+    assert.doesNotMatch(home, /name="robots"|class="review-bar/);
+    assert.match(home, /data-forms="live"/);
+    assert.match(p.read('contact.html'), /data-sitekey="0x4AAAAAAAexample"/);
+    assert.match(p.read('thanks.html'), /<meta name="robots" content="noindex">/);
+  } finally { p.cleanup(); }
+});
+
+test('a launch build stops when a launch detail is missing or still a placeholder', () => {
+  for (const [label, change, words] of [
+    ['no domain', { site: { ...LAUNCH, baseUrl: '' }, formFrom: 'website@example.org' }, /Domain to add/],
+    ['a domain with a slash at the end', { site: { ...LAUNCH, baseUrl: 'https://example.org/' }, formFrom: 'website@example.org' }, /"baseUrl" must look like/],
+    ['a Turnstile test key', { site: { ...LAUNCH, turnstileSiteKey: '1x00000000000000000000AA' }, formFrom: 'website@example.org' }, /Cloudflare test key/],
+    ['no sending address', { site: LAUNCH, formFrom: '' }, /"FORM_FROM" is not a sending address/],
+    ['forms still in preview', { site: { ...LAUNCH, forms: 'preview' }, formFrom: 'website@example.org' }, /"forms" is still "preview"/],
+  ]) {
+    const p = project(change);
+    try {
+      const r = p.run(['--deploy', '--out', 'dist']);
+      assert.equal(r.ok, false, `${label}: the build should stop`);
+      assert.match(r.log, words, label);
+      assert.match(r.log, /Production build stopped/, label);
+    } finally { p.cleanup(); }
+  }
+});
+
+test('a Turnstile test key works on the local server but never in a build that publishes', () => {
+  const p = project({ site: { ...LAUNCH, turnstileSiteKey: '1x00000000000000000000AA' }, formFrom: 'website@example.org' });
+  try {
+    const dev = p.run(['--deploy', '--out', 'dist'], { WRANGLER_COMMAND: 'dev' });
+    assert.ok(dev.ok, dev.log);
+    for (const command of ['deploy', 'versions upload', '']) {
+      const r = p.run(['--deploy', '--out', 'dist'], { WRANGLER_COMMAND: command });
+      assert.equal(r.ok, false, `WRANGLER_COMMAND="${command}" should refuse the test key`);
+      assert.match(r.log, /Cloudflare test key/);
+    }
+  } finally { p.cleanup(); }
+});
+
+test('pull-request previews show the forms in preview mode, and main gets live forms', () => {
+  const p = project({ site: LAUNCH, formFrom: 'website@example.org' });
+  try {
+    const preview = p.run(['--deploy', '--out', 'dist'], { WORKERS_CI_BRANCH: 'update-faq' });
+    assert.ok(preview.ok, preview.log);
+    assert.match(preview.log, /Branch "update-faq" is a preview/);
+    const contact = p.read('contact.html');
+    assert.match(contact, /data-forms="preview"/);
+    assert.doesNotMatch(contact, /challenges\.cloudflare\.com\/turnstile/);
+
+    const main = p.run(['--deploy', '--out', 'dist'], { WORKERS_CI_BRANCH: 'main' });
+    assert.ok(main.ok, main.log);
+    assert.match(p.read('contact.html'), /data-forms="live"/);
+    assert.match(p.read('contact.html'), /challenges\.cloudflare\.com\/turnstile\/v0\/api\.js/);
+  } finally { p.cleanup(); }
+});
+
+test('page settings and the site name are escaped in the page head', () => {
+  const p = project({ site: { name: 'Choose "Joy" & <Co>' } });
+  try {
+    const r = p.run(['--out', 'dist']);
+    assert.ok(r.ok, r.log);
+    const head = p.read('thanks.html').split('</head>')[0];
+    assert.match(head, /<title>[^<]*Choose &quot;Joy&quot; &amp; &lt;Co&gt;<\/title>/);
+    assert.doesNotMatch(head, /"Joy"/);
+  } finally { p.cleanup(); }
+});
+
+test('the build refuses to empty the project, a folder above it, or its sources', () => {
+  const p = project();
+  try {
+    const targets = ['.', 'src', 'public', '..', join('src', 'pages')];
+    if (process.platform === 'win32') targets.push('SRC', 'Public');
+    for (const out of targets) {
+      const r = p.run(['--out', out]);
+      assert.equal(r.ok, false, `--out ${out} should be refused`);
+      assert.match(r.log, /Refusing to build into/, `--out ${out}`);
+    }
+    for (const args of [['--out'], ['--out', ''], ['--out', '--deploy']]) {
+      const r = p.run(args);
+      assert.equal(r.ok, false, `${JSON.stringify(args)} should be refused`);
+      assert.match(r.log, /Give --out a folder/);
+    }
+    /* Files, and folders of other work such as the shared draft, are refused too. */
+    mkdirSync(join(p.dir, 'artifact'));
+    writeFileSync(join(p.dir, 'artifact', 'index.html'), 'the launch plan');
+    for (const out of ['artifact', 'build.mjs', 'wrangler.jsonc', 'package.json']) {
+      if (out === 'package.json') writeFileSync(join(p.dir, out), '{}');
+      const r = p.run(['--out', out]);
+      assert.equal(r.ok, false, `--out ${out} should be refused`);
+      assert.match(r.log, /Refusing to build into/, `--out ${out}`);
+    }
+    assert.equal(readFileSync(join(p.dir, 'artifact', 'index.html'), 'utf8'), 'the launch plan');
+    /* An empty folder, or an earlier build, is fine. */
+    for (let i = 0; i < 2; i++) assert.ok(p.run(['--out', 'dist']).ok, 'building twice into the same folder works');
+    assert.ok(existsSync(join(p.dir, 'src', 'pages', 'index.html')), 'the sources are still there');
+    assert.ok(existsSync(join(p.dir, 'build.mjs')), 'the project is still there');
+    assert.ok(existsSync(join(p.dir, 'wrangler.jsonc')), 'the settings are still there');
+  } finally { p.cleanup(); }
+});

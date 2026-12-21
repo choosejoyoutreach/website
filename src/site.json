@@ -1,0 +1,28 @@
+{
+  "name": "Choose Joy Outreach",
+  "legalName": "Choose Joy Outreach",
+  "ein": "",
+  "email": "",
+  "mailingAddress": "",
+  "baseUrl": "",
+  "places": "Georgetown, Texas · Lilongwe, Malawi",
+  "giving": {
+    "formUrl": "",
+    "pageUrl": "",
+    "partnerUrl": "https://somebodycaresmalawi.com/landing/"
+  },
+  "forms": "preview",
+  "formsEndpoint": "/api/form",
+  "turnstileSiteKey": "",
+  "live": false,
+  "travelFactsChecked": "December 11, 2026",
+  "reviewDate": "December 2026",
+  "toAdd": {
+    "ein": "number to add",
+    "email": "Email address to add",
+    "mailingAddress": "Mailing address to add",
+    "baseUrl": "Domain to add",
+    "giving.formUrl": "Giving form to connect",
+    "giving.pageUrl": "Giving page link to add"
+  }
+}

@@ -1,0 +1,73 @@
+<!--page {"title": "Contact", "description": "Get in touch with Choose Joy Outreach about volunteering, the Malawi 2027 trip, giving, partnership, or prayer.", "nav": "contact", "bodyClass": ""} -->
+  <section class="page-head" aria-labelledby="page-title">
+    <div class="container page-head__inner">
+      <p class="eyebrow">Contact</p>
+      <h1 class="page-title" id="page-title">We would love to hear from&nbsp;<em>you</em>.</h1>
+      <p class="page-lede">Ask about volunteering, the Malawi 2027 trip or giving, invite us to your church or group, or share a prayer&nbsp;request.</p>
+    </div>
+  </section>
+
+  <section class="section section--n2 section--flush-top" aria-label="How to reach us">
+    <div class="container grid contact__grid" style="padding-top: var(--block-y)">
+      <div class="contact__aside">
+        <h2 class="label">Reach us directly</h2>
+        <dl class="contact__list">
+          <div><dt>Email</dt><dd><!--if:email--><a href="mailto:{{site.email}}">{{site.email}}</a><!--/if:email--><!--ifnot:email-->{{site.email}}<!--/ifnot:email--></dd></div>
+          <div><dt>Mail</dt><dd>{{site.legalName}}<br>{{site.mailingAddress}}</dd></div>
+          <div><dt>Based in</dt><dd>Georgetown, Texas</dd></div>
+        </dl>
+        <p class="note" style="margin-top: 1.5rem">Thinking about the trip? <a class="text-link" href="trips.html#interest">Register your interest</a> and our trip team will be in&nbsp;touch.</p>
+      </div>
+
+      <div class="contact__form">
+        <form class="form" id="message" name="contact" method="POST" action="{{page.formAction}}" data-form data-sent="Thank you. Your message has reached our team, and one of our volunteers will reply as soon as they&nbsp;can.">
+          <input type="hidden" name="form-name" value="contact">
+          <p class="form__hp" aria-hidden="true"><label>Leave this empty <input name="bot-field" tabindex="-1" autocomplete="off"></label></p>
+          <h2 class="title">Send a message</h2>
+          <!--ifnot:formsLive--><p class="form__preview">Review draft: this form is not connected yet, so nothing you type is&nbsp;sent.</p><!--/ifnot:formsLive-->
+          <div class="form__row form__row--2">
+            <div class="field">
+              <label for="c-name">Your name</label>
+              <input id="c-name" name="name" type="text" autocomplete="name" required>
+            </div>
+            <div class="field">
+              <label for="c-email">Email</label>
+              <input id="c-email" name="email" type="email" autocomplete="email" required>
+            </div>
+          </div>
+          <div class="field">
+            <label for="c-topic">What is this about?</label>
+            <!-- Links can choose the topic with ?topic= and a data-topic value, for example contact.html?topic=volunteer#message. -->
+            <select id="c-topic" name="topic">
+              <option data-topic="general">A general question</option>
+              <option data-topic="volunteer">Volunteering with us</option>
+              <option data-topic="trip">The Malawi 2027 trip</option>
+              <option data-topic="giving">Giving</option>
+              <option data-topic="church">Partnering with my church or group</option>
+              <option data-topic="prayer">A prayer request</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="c-message">Message</label>
+            <textarea id="c-message" name="message" rows="6" required></textarea>
+          </div>
+          <div class="check">
+            <input id="c-updates" name="updates" type="checkbox" value="Yes">
+            <label for="c-updates">Send me occasional email updates about our work in&nbsp;Malawi</label>
+          </div>
+          <div class="form__send">
+            <!--if:formsLive--><!--if:turnstile-->
+            <!-- Cloudflare Turnstile checks for spam bots. It stays out of sight unless it needs the visitor to click. -->
+            <div class="form__turnstile cf-turnstile" data-sitekey="{{site.turnstileSiteKey}}" data-action="contact" data-appearance="interaction-only" data-size="flexible" data-theme="dark" data-before-interactive-callback="cjoTurnstileShown"></div>
+            <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+            <!--/if:turnstile--><!--/if:formsLive-->
+            <div class="form__actions">
+              <button class="btn btn--primary" type="submit">Send message {{> icon-arrow}}</button>
+              <p class="note">We use your details only to reply to you, and to send updates if you ask for&nbsp;them.</p>
+            </div>
+          </div>
+          <p class="form__status" role="status" tabindex="-1" hidden></p>
+        </form>
+      </div>
+    </div>
+  </section>

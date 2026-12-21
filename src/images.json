@@ -1,0 +1,128 @@
+{
+    "scm-maize-harvest":  {
+                              "width":  2000,
+                              "height":  1329,
+                              "variants":  [
+                                               800,
+                                               1400,
+                                               2000
+                                           ]
+                          },
+    "scm-mother-and-child":  {
+                                 "width":  2000,
+                                 "height":  1125,
+                                 "variants":  [
+                                                  800,
+                                                  1400,
+                                                  2000
+                                              ]
+                             },
+    "scm-theresa-singing":  {
+                                "width":  2000,
+                                "height":  2000,
+                                "variants":  [
+                                                 800,
+                                                 1400,
+                                                 2000
+                                             ]
+                            },
+    "scm-borehole-pump":  {
+                              "width":  2000,
+                              "height":  1125,
+                              "variants":  [
+                                               800,
+                                               1400,
+                                               2000
+                                           ]
+                          },
+    "scm-clean-water-children":  {
+                                     "width":  2000,
+                                     "height":  1334,
+                                     "variants":  [
+                                                      800,
+                                                      1400,
+                                                      2000
+                                                  ]
+                                 },
+    "scm-building-together":  {
+                                  "width":  2000,
+                                  "height":  1330,
+                                  "variants":  [
+                                                   800,
+                                                   1400,
+                                                   2000
+                                               ]
+                              },
+    "scm-painting-classroom":  {
+                                   "width":  1600,
+                                   "height":  1200,
+                                   "variants":  [
+                                                    800,
+                                                    1400,
+                                                    1600
+                                                ]
+                               },
+    "scm-youth-and-grannies":  {
+                                   "width":  2000,
+                                   "height":  1125,
+                                   "variants":  [
+                                                    800,
+                                                    1400,
+                                                    2000
+                                                ]
+                               },
+    "scm-children-laughing":  {
+                                  "width":  2000,
+                                  "height":  1649,
+                                  "variants":  [
+                                                   800,
+                                                   1400,
+                                                   2000
+                                               ]
+                              },
+    "scm-theresa-with-leaders":  {
+                                     "width":  2000,
+                                     "height":  1330,
+                                     "variants":  [
+                                                      800,
+                                                      1400,
+                                                      2000
+                                                  ]
+                                 },
+    "scm-hands-clasped":  {
+                              "width":  2000,
+                              "height":  1330,
+                              "variants":  [
+                                               800,
+                                               1400,
+                                               2000
+                                           ]
+                          },
+    "scm-team-2024":  {
+                          "width":  2000,
+                          "height":  1334,
+                          "variants":  [
+                                           800,
+                                           1400,
+                                           2000
+                                       ]
+                      },
+    "scm-children-ecd-centre":  {
+                                    "width":  2000,
+                                    "height":  1125,
+                                    "variants":  [
+                                                     800,
+                                                     1400,
+                                                     2000
+                                                 ]
+                                },
+    "scm-porridge-cups":  {
+                              "width":  2000,
+                              "height":  1334,
+                              "variants":  [
+                                               800,
+                                               1400,
+                                               2000
+                                           ]
+                          }
+}

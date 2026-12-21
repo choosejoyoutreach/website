@@ -1,0 +1,11 @@
+# Once a month, propose updates to the one tool the site uses (Cloudflare's wrangler) as a single pull request.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      tools:
+        patterns: ["*"]
+    open-pull-requests-limit: 2

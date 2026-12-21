@@ -1,0 +1,22 @@
+# Built output (Cloudflare builds dist/ itself on every change)
+dist/
+review/
+
+# The board's shared draft and launch plan, published separately as a Claude artifact
+artifact/
+
+# Tools
+node_modules/
+.wrangler/
+
+# Local settings for "npm run dev": never commit real secrets
+.dev.vars
+.dev.vars.*
+!.dev.vars.example
+.env
+.env.*
+
+# Editors and operating systems
+.DS_Store
+Thumbs.db
+*.log

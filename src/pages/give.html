@@ -1,0 +1,129 @@
+<!--page {"title": "Give", "description": "Give to Choose Joy Outreach. Just $60 can feed a child in Malawi for an entire year.", "nav": "give", "bodyClass": ""} -->
+  <section class="page-head" aria-labelledby="page-title">
+    <div class="container grid give__grid">
+      <div class="give__intro">
+        <p class="eyebrow">Give</p>
+        <h1 class="page-title" id="page-title">Give with&nbsp;<em class="joy">joy</em>.</h1>
+        <p class="page-lede">Your gift helps feed women and children in Malawi, brings clean water to a village, and supports practical help close to&nbsp;home.</p>
+        <dl class="contact__list">
+          <div><dt>Just $60</dt><dd>can feed a child for an entire&nbsp;year.</dd></div>
+          <div><dt>95–97%</dt><dd>of every gift reaches those in need. Only credit card fees and administration fees are&nbsp;withheld.</dd></div>
+          <div><dt>Tax-deductible</dt><dd>{{site.legalName}} is a 501(c)(3) nonprofit organization. Gifts are deductible to the extent allowed by law. EIN&nbsp;{{site.ein}}.</dd></div>
+        </dl>
+      </div>
+
+      <div class="give__card">
+        <div class="give-card paper" id="give-form">
+          <h2 class="give-card__title">Make a gift</h2>
+<!--if:givingForm-->
+          <p>Give once or every month, and choose where your gift&nbsp;goes.</p>
+          <div class="give-card__embed">
+            <iframe title="Donation form" src="{{site.giving.formUrl}}" allow="payment *" allowpaymentrequest allowtransparency="true"></iframe>
+          </div>
+          <p class="note">Our giving form is run by Zeffy, which charges us no fees. At checkout Zeffy suggests an optional tip for its own service. The tip is separate from your gift and goes to Zeffy, not to us. To skip it, choose “Other” and enter&nbsp;0.</p>
+          <a class="link-arrow" href="{{site.giving.pageUrl}}" target="_blank" rel="noopener"><span>Prefer Apple Pay? Open our secure giving page</span>{{> icon-external}}<span class="visually-hidden"> (opens in a new tab)</span></a>
+<!--/if:givingForm-->
+<!--ifnot:givingForm-->
+          <p>Our secure giving form will appear here at&nbsp;launch.</p>
+          <div class="give-card__slot">
+            <p class="label">The form will let you</p>
+            <ul role="list">
+              <li>give once or every month</li>
+              <li>choose where your gift goes</li>
+              <li>receive your receipt by email right&nbsp;away</li>
+            </ul>
+          </div>
+          <div class="give-card__interim">
+            <p>Until then, you can give through our ministry partner in Malawi.</p>
+            <a class="btn btn--primary" href="{{site.giving.partnerUrl}}" target="_blank" rel="noopener">Give through Somebody Cares Malawi {{> icon-external}}<span class="visually-hidden"> (opens in a new tab)</span></a>
+            <p class="note">Gifts made there are received by TrustBridge Global for Somebody Cares Ministries, and TrustBridge sends the&nbsp;receipt.</p>
+          </div>
+<!--/ifnot:givingForm-->
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="goal" aria-labelledby="goal-title">
+    <div class="goal__stage">
+      {{img name="scm-borehole-pump" alt="" class="goal__bg" sizes="(min-width: 60em) 84vw, 100vw"}}
+      <div class="container">
+        <h2 class="eyebrow" id="goal-title">This Year’s Goal</h2>
+        <p class="goal__sentence">
+          <span>Our goal is to raise</span>
+          <span class="figure goal__figure"><span class="figure__cur">$</span>15,000</span>
+          <span class="goal__rest">each year — to feed the women and children of one village for a year and provide clean water for a&nbsp;lifetime.</span>
+        </p>
+      </div>
+    </div>
+    <div class="container grid goal__grid">
+      <p class="sixty">
+        <span class="sixty__lead"><em>Just</em> <span class="figure"><span class="figure__cur">$</span>60</span></span>
+        <span class="sixty__rest">can feed a child for an entire&nbsp;year.</span>
+      </p>
+      <figure class="goal__photo">
+        <div class="frame">
+          {{img name="scm-porridge-cups" alt="Children eat porridge from green cups while a boy leans toward the camera, smiling." sizes="(min-width: 60em) 36vw, 88vw"}}
+        </div>
+      </figure>
+      <div class="goal__more">
+        <div class="beyond">
+          <h3 class="label">Beyond the goal</h3>
+          <div class="beyond__text">
+            <p>Gifts above $15,000 can go toward</p>
+            <ul role="list">
+              <li>responding to gender-based violence against women</li>
+              <li>bicycles for the team and volunteers</li>
+              <li>medical help</li>
+              <li>emergency food kits</li>
+              <li>and more</li>
+            </ul>
+          </div>
+        </div>
+        <div class="goal__cta">
+          <a class="btn btn--primary" href="#give-form">Make a gift {{> icon-arrow}}</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="ways" class="section section--n3 section--ruled" aria-labelledby="ways-title">
+    <div class="container">
+      <p class="eyebrow">Ways to give</p>
+      <h2 class="display" id="ways-title" style="margin-top: 1.25rem">Every gift, <em>joyfully</em>&nbsp;received</h2>
+      <div class="facts facts--4">
+        <div class="fact">
+          <h3 class="fact__title">Online</h3>
+          <p>Give once or every month using the form above. Your receipt arrives by&nbsp;email.</p>
+        </div>
+        <div class="fact">
+          <h3 class="fact__title">By check</h3>
+          <p>Make checks payable to {{site.legalName}} and mail them&nbsp;to {{site.mailingAddress}}.</p>
+        </div>
+        <div class="fact">
+          <h3 class="fact__title">Donor-advised fund</h3>
+          <p>Recommend a grant to {{site.legalName}}, EIN&nbsp;{{site.ein}}.</p>
+        </div>
+        <div class="fact">
+          <h3 class="fact__title">Churches and groups</h3>
+          <p>We would love to talk with your church, class, or business about partnering with&nbsp;us.</p>
+          <a class="link-arrow" href="contact.html"><span>Start a conversation</span>{{> icon-arrow}}</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section section--n4 section--ruled" aria-labelledby="stewardship-title">
+    <div class="container grid split">
+      <div class="split__intro">
+        <p class="eyebrow">Stewardship</p>
+        <h2 class="display" id="stewardship-title" style="margin-top: 1.25rem">How your gift is&nbsp;cared&nbsp;for</h2>
+      </div>
+      <div class="split__body">
+        <p class="lead">Choose Joy Outreach has no paid staff. Our work is carried out entirely by&nbsp;volunteers.</p>
+        <p>Gifts are received by {{site.legalName}}, a 501(c)(3) nonprofit organization, and our volunteer board directs them to our work in Malawi with Somebody Cares Ministries and to outreach closer to home. Only credit card fees and administration fees are&nbsp;withheld.</p>
+        <p>We honor your choice of fund, and our board keeps final say over how every gift is used. When a goal is fully met, such as our $15,000 village goal, further gifts go where they are needed&nbsp;most.</p>
+        <a class="link-arrow" href="team.html"><span>Meet our board</span>{{> icon-arrow}}</a>
+      </div>
+    </div>
+  </section>

@@ -1,0 +1,6 @@
+# Copy this file to .dev.vars to try the forms with "npm run dev" (at http://localhost:8787).
+# These are Cloudflare's published Turnstile test values and placeholder addresses, not real secrets.
+# The form handler accepts the test secret only on localhost, so it can never weaken the live site.
+TURNSTILE_SECRET=1x0000000000000000000000000000000AA
+FORM_TO=inbox@example.com
+FORM_FROM=website@example.com

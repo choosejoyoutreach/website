@@ -1,0 +1,36 @@
+<footer class="site-footer">
+  <div class="container">
+    <div class="grid footer__grid">
+      <div class="footer__brand">
+        <img class="footer__logo" src="images/brand/logo-full-light.png" alt="Choose Joy Outreach" width="269" height="362" loading="lazy" decoding="async">
+      </div>
+      <nav class="footer__nav" aria-label="Footer">
+        <h2 class="label">Explore</h2>
+        <ul role="list">
+          <li><a href="who-we-are.html">Who We Are</a></li>
+          <li><a href="team.html">Our Team</a></li>
+          <li><a href="trips.html">Trips</a></li>
+          <li><a href="faq.html">FAQ</a></li>
+          <li><a href="give.html">Give</a></li>
+          <li><a href="contact.html">Contact</a></li>
+        </ul>
+      </nav>
+      <div class="footer__contact">
+        <h2 class="label">Get in touch</h2>
+        <p><!--if:email--><a href="mailto:{{site.email}}">{{site.email}}</a><!--/if:email--><!--ifnot:email-->{{site.email}}<!--/ifnot:email--></p>
+        <p>{{site.mailingAddress}}</p>
+        <a class="link-arrow" href="contact.html"><span>Contact us</span>{{> icon-arrow}}</a>
+      </div>
+      <div class="footer__giving">
+        <h2 class="label">Giving</h2>
+        <p>{{site.legalName}} is a 501(c)(3) nonprofit organization. Gifts are tax-deductible to the extent allowed by law. EIN&nbsp;{{site.ein}}.</p>
+        <a class="link-arrow" href="give.html"><span>Give now</span>{{> icon-arrow}}</a>
+      </div>
+    </div>
+    <div class="footer__base">
+      <p>&copy; {{year}} {{site.legalName}} · <a href="privacy.html">Privacy and accessibility</a></p>
+      <p class="footer__places">{{site.places}}</p>
+      <p>Photography courtesy of Somebody Cares Ministries, Malawi.</p>
+    </div>
+  </div>
+</footer>

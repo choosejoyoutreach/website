@@ -1,0 +1,57 @@
+// Cloudflare settings for the Choose Joy Outreach website.
+// Cloudflare reads this file on every build. Secrets are never kept here: they are set in the
+// Cloudflare dashboard (the Worker → Settings → Variables and Secrets). See README.md.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "choose-joy-outreach",
+  "main": "worker/index.js",
+  "compatibility_date": "2026-12-01",
+
+  // Build the site into dist/ before every deploy, preview and local "npm run dev".
+  "build": {
+    "command": "node build.mjs --deploy --out dist"
+  },
+
+  // Pages, photos and files are served straight from dist/. The Worker script only runs for /api/ addresses,
+  // so ordinary page views stay free and unlimited on Cloudflare's free plan.
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "404-page",
+    "run_worker_first": ["/api/*"]
+  },
+
+  // Addresses. Until launch the site lives at choose-joy-outreach.<account>.workers.dev. At launch, add
+  //   "routes": [
+  //     { "pattern": "<the domain>", "custom_domain": true },
+  //     { "pattern": "www.<the domain>", "custom_domain": true }
+  //   ],
+  // and set "workers_dev" to false. (A Custom Domain covers only its exact name, so www needs its own line.)
+  "workers_dev": true,
+  // Each pull request gets its own preview link on workers.dev, which Cloudflare marks noindex. Keep this on after launch.
+  "preview_urls": true,
+
+  // Pull-request previews ("npx wrangler preview") need this block, even empty. Previews get none of the settings
+  // in this file, no email and no secrets. That's intended: their forms say they're a preview and send nothing.
+  "previews": {},
+
+  // Form messages are emailed through Email Routing to the verified address(es) in the FORM_TO secret.
+  "send_email": [
+    { "name": "SEND_EMAIL" }
+  ],
+
+  // Plain settings. Every deploy resets them to these values, so change them here, never in the dashboard.
+  // FORM_FROM is filled in at launch with an address on our own domain; the launch build refuses to run without it.
+  "vars": {
+    "SITE_NAME": "Choose Joy Outreach",
+    "FORM_FROM": ""
+  },
+
+  // Logs (free plan: 0.5 GB a day, kept 7 days). The form handler logs only outcomes, never what people wrote.
+  "observability": {
+    "enabled": true
+  },
+
+  // Don't send Wrangler usage statistics to Cloudflare, from the builds or from anyone's computer.
+  "send_metrics": false
+}

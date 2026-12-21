@@ -1,0 +1,21 @@
+{
+  "name": "choose-joy-outreach-website",
+  "version": "1.0.0",
+  "private": true,
+  "description": "The Choose Joy Outreach website: static pages on Cloudflare Workers, with one small handler for the forms.",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "build:deploy": "node build.mjs --deploy",
+    "build:production": "node build.mjs --production",
+    "test": "node --test \"tests/*.test.mjs\"",
+    "dev": "wrangler dev --infer-origin-from-routes=false",
+    "check": "wrangler deploy --dry-run --outdir .wrangler/dry-run"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "devDependencies": {
+    "wrangler": "4.176.0"
+  }
+}
