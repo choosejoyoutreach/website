@@ -101,11 +101,15 @@ if (flags.baseUrl && !/^https:\/\/[^/\s?#]+$/.test(site.baseUrl)) problems.push(
    server ("npm run dev", which sets WRANGLER_COMMAND=dev) may use them: it publishes nothing. */
 const localServer = process.env.WRANGLER_COMMAND === 'dev';
 if (production && !localServer && /^[123]x0{20}[A-F]{2}$/.test(site.turnstileSiteKey || '')) problems.push('site.json "turnstileSiteKey" is a Cloudflare test key: use the real key from the Turnstile widget.');
-/* The form handler sends from wrangler.jsonc's FORM_FROM. Without it every message would fail. */
+/* The form handler sends from wrangler.jsonc's FORM_FROM, and the email binding may send only from the addresses in
+   its "allowed_sender_addresses". Unless the two match exactly, every message would fail. */
 if (production) {
   const wrangler = read('wrangler.jsonc').replace(/^\s*\/\/.*$/gm, '');
   const from = (wrangler.match(/"FORM_FROM"\s*:\s*"([^"]*)"/) || [])[1] || '';
+  const allowed = (wrangler.match(/"allowed_sender_addresses"\s*:\s*\[([^\]]*)\]/) || [])[1];
+  const senders = allowed === undefined ? [] : [...allowed.matchAll(/"([^"]*)"/g)].map((m) => m[1]);
   if (!/^[^\s@"<>]+@[^\s@"<>]+\.[a-z]{2,}$/i.test(from)) problems.push('wrangler.jsonc "FORM_FROM" is not a sending address yet: set it to an address on our domain, for example website@ followed by the domain.');
+  else if (!senders.includes(from)) problems.push(`wrangler.jsonc: the email binding's "allowed_sender_addresses" must list "${from}", exactly as FORM_FROM has it.`);
 }
 
 /* {{> partial}}: included before anything else, so partials can use every other feature. */

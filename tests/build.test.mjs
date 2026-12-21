@@ -15,7 +15,7 @@ const ENV = { ...process.env, WORKERS_CI_BRANCH: '', WRANGLER_COMMAND: '' };
 
 /* A throwaway copy of the project (inside an extra folder), so a test can change site.json or wrangler.jsonc,
    or point --out somewhere dangerous, without touching the real files. */
-function project({ site = {}, formFrom } = {}) {
+function project({ site = {}, formFrom, allowedSenders } = {}) {
   const outer = mkdtempSync(join(tmpdir(), 'cjo-project-'));
   const dir = join(outer, 'project');
   mkdirSync(dir);
@@ -23,8 +23,14 @@ function project({ site = {}, formFrom } = {}) {
   const sitePath = join(dir, 'src', 'site.json');
   writeFileSync(sitePath, JSON.stringify({ ...JSON.parse(readFileSync(sitePath, 'utf8')), ...site }, null, 2));
   if (formFrom !== undefined) {
+    /* The email binding's allowed sender follows FORM_FROM unless a test sets it (null removes it). */
+    const senders = allowedSenders === undefined ? [formFrom] : allowedSenders;
     const w = join(dir, 'wrangler.jsonc');
-    writeFileSync(w, readFileSync(w, 'utf8').replace(/("FORM_FROM"\s*:\s*)"[^"]*"/, `$1"${formFrom}"`));
+    let text = readFileSync(w, 'utf8').replace(/("FORM_FROM"\s*:\s*)"[^"]*"/, `$1"${formFrom}"`);
+    text = senders === null
+      ? text.replace(/,\s*"allowed_sender_addresses"\s*:\s*\[[^\]]*\]/, '')
+      : text.replace(/("allowed_sender_addresses"\s*:\s*)\[[^\]]*\]/, `$1${JSON.stringify(senders)}`);
+    writeFileSync(w, text);
   }
   const run = (args, env = {}) => {
     try {
@@ -130,12 +136,25 @@ test('a launch build with every detail in place goes live and can be found', () 
   } finally { p.cleanup(); }
 });
 
+test('the local example settings work with the email binding\u2019s sender lock', () => {
+  const example = readFileSync(join(ROOT, '.dev.vars.example'), 'utf8');
+  const wrangler = readFileSync(join(ROOT, 'wrangler.jsonc'), 'utf8').replace(/^\s*\/\/.*$/gm, '');
+  const list = (wrangler.match(/"allowed_sender_addresses"\s*:\s*\[([^\]]*)\]/) || [])[1] || '';
+  const senders = [...list.matchAll(/"([^"]*)"/g)].map((m) => m[1]);
+  const from = (example.match(/^FORM_FROM=(.*)$/m) || [])[1];
+  if (from !== undefined) assert.ok(senders.includes(from.trim()), `.dev.vars.example sets FORM_FROM=${from}, which the email binding won't send from`);
+  const configured = (wrangler.match(/"FORM_FROM"\s*:\s*"([^"]*)"/) || [])[1];
+  assert.ok(senders.includes(configured), 'wrangler.jsonc FORM_FROM is on the allowed sender list');
+});
+
 test('a launch build stops when a launch detail is missing or still a placeholder', () => {
   for (const [label, change, words] of [
     ['no domain', { site: { ...LAUNCH, baseUrl: '' }, formFrom: 'website@example.org' }, /Domain to add/],
     ['a domain with a slash at the end', { site: { ...LAUNCH, baseUrl: 'https://example.org/' }, formFrom: 'website@example.org' }, /"baseUrl" must look like/],
     ['a Turnstile test key', { site: { ...LAUNCH, turnstileSiteKey: '1x00000000000000000000AA' }, formFrom: 'website@example.org' }, /Cloudflare test key/],
     ['no sending address', { site: LAUNCH, formFrom: '' }, /"FORM_FROM" is not a sending address/],
+    ['an email binding that may not send from FORM_FROM', { site: LAUNCH, formFrom: 'website@example.org', allowedSenders: ['Website@example.org'] }, /"allowed_sender_addresses" must list "website@example\.org"/],
+    ['an email binding with no sender lock', { site: LAUNCH, formFrom: 'website@example.org', allowedSenders: null }, /"allowed_sender_addresses" must list/],
     ['forms still in preview', { site: { ...LAUNCH, forms: 'preview' }, formFrom: 'website@example.org' }, /"forms" is still "preview"/],
   ]) {
     const p = project(change);

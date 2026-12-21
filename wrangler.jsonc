@@ -23,10 +23,12 @@
 
   // Addresses. Until launch the site lives at choose-joy-outreach.<account>.workers.dev. At launch, add
   //   "routes": [
-  //     { "pattern": "<the domain>", "custom_domain": true },
-  //     { "pattern": "www.<the domain>", "custom_domain": true }
+  //     { "pattern": "choosejoyoutreach.org", "custom_domain": true },
+  //     { "pattern": "www.choosejoyoutreach.org", "custom_domain": true }
   //   ],
-  // and set "workers_dev" to false. (A Custom Domain covers only its exact name, so www needs its own line.)
+  // and keep "workers_dev": true (with routes present it would otherwise default to false). Cloudflare creates both
+  // addresses on deploy; a Custom Domain covers only its exact name, so www needs its own line. Once both load, set
+  // "workers_dev" to false in a second change. Manage the addresses only here: a deploy replaces any set elsewhere.
   "workers_dev": true,
   // Each pull request gets its own preview link on workers.dev, which Cloudflare marks noindex. Keep this on after launch.
   "preview_urls": true,
@@ -35,21 +37,26 @@
   // in this file, no email and no secrets. That's intended: their forms say they're a preview and send nothing.
   "previews": {},
 
-  // Form messages are emailed through Email Routing to the verified address(es) in the FORM_TO secret.
+  // Form messages go out through Cloudflare Email Sending, one copy to each address in the FORM_TO secret. On the
+  // free plan each of those must be a verified destination address in this Cloudflare account. The binding may send
+  // only from the address listed here, which must match FORM_FROM below exactly (the launch build checks).
   "send_email": [
-    { "name": "SEND_EMAIL" }
+    { "name": "SEND_EMAIL", "allowed_sender_addresses": ["website@choosejoyoutreach.org"] }
   ],
 
   // Plain settings. Every deploy resets them to these values, so change them here, never in the dashboard.
-  // FORM_FROM is filled in at launch with an address on our own domain; the launch build refuses to run without it.
+  // FORM_FROM is the address form messages come from. It must be on our own domain, which Cloudflare's email
+  // service is set up for; the launch build refuses to run without it.
   "vars": {
     "SITE_NAME": "Choose Joy Outreach",
-    "FORM_FROM": ""
+    "FORM_FROM": "website@choosejoyoutreach.org"
   },
 
   // Logs (free plan: 0.5 GB a day, kept 7 days). The form handler logs only outcomes, never what people wrote.
+  // Cloudflare's per-request "invocation logs" are off: they would also keep each visitor's IP address and browser.
   "observability": {
-    "enabled": true
+    "enabled": true,
+    "logs": { "enabled": true, "invocation_logs": false }
   },
 
   // Don't send Wrangler usage statistics to Cloudflare, from the builds or from anyone's computer.

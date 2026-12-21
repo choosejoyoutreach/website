@@ -3,4 +3,4 @@
 # The form handler accepts the test secret only on localhost, so it can never weaken the live site.
 TURNSTILE_SECRET=1x0000000000000000000000000000000AA
 FORM_TO=inbox@example.com
-FORM_FROM=website@example.com
+# FORM_FROM comes from wrangler.jsonc. Don't set it here: the email binding sends only from the address listed there.

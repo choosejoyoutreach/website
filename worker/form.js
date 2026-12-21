@@ -6,16 +6,18 @@
   Reply-To set to the sender, so answering is one click.
 
   This file has no Cloudflare-only imports, so the tests in tests/ can run it in plain Node.
-  worker/index.js connects it to Cloudflare's email sending.
+  worker/index.js connects it to Cloudflare Email Sending, which writes the email's headers, signs it for our
+  domain and delivers it.
 
   Settings
     Secrets, set in the Cloudflare dashboard (the Worker → Settings → Variables and Secrets):
       TURNSTILE_SECRET  the Turnstile widget's secret key
       FORM_TO           where messages go: one address, or several separated by commas. Each must be a verified
-                        destination address in the domain's Email Routing.
+                        destination address in this Cloudflare account (Email Routing → Destination addresses).
     Plain settings, kept in wrangler.jsonc "vars". Every deploy resets plain settings to the values in that file,
     so change them there, never in the dashboard:
-      FORM_FROM         the sending address on our own domain, for example website@<our domain>
+      FORM_FROM         the sending address on our own domain, for example website@<our domain>. It must match
+                        "allowed_sender_addresses" on the email binding in wrangler.jsonc exactly.
       SITE_NAME         shown as the sender's name
   Until TURNSTILE_SECRET, FORM_TO and FORM_FROM are all set, the handler tells visitors their message didn't send
   rather than accept it and lose it. The production build also refuses to run while FORM_FROM is empty.
@@ -128,35 +130,13 @@ export async function verifyTurnstile({ secret, token, ip, idempotencyKey, actio
   return { ok: true };
 }
 
-/* RFC 2047 encoded words for header text that is not plain ASCII, split so no word passes 75 characters. */
-export function headerText(text) {
-  if (/^[\x20-\x7E]*$/.test(text)) return text;
-  const bytes = new TextEncoder().encode(text);
-  const words = [];
-  for (let i = 0; i < bytes.length;) {
-    let end = Math.min(i + 45, bytes.length);
-    while (end < bytes.length && (bytes[end] & 0xC0) === 0x80) end--; /* never split a character */
-    words.push(`=?UTF-8?B?${base64(bytes.subarray(i, end))}?=`);
-    i = end;
-  }
-  return words.join('\r\n ');
-}
-
-function base64(bytes) {
-  let s = '';
-  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
-  return btoa(s);
-}
-
-/* A display name for From: plain words go in quotes, anything else is encoded. */
-const displayName = (name) => (/^[\x20-\x7E]*$/.test(name) ? `"${name.replace(/["\\]/g, '')}"` : headerText(name));
-
 export function formatWhen(date) {
   return `${new Intl.DateTimeFormat('en-US', { timeZone: TIME_ZONE, dateStyle: 'medium', timeStyle: 'short' }).format(date)} Central time`;
 }
 
-/* The email itself: plain text, UTF-8, base64 body, CRLF line endings. */
-export function composeEmail({ form, values, from, fromName, to, page, date = new Date(), id = crypto.randomUUID() }) {
+/* The email, in the shape Cloudflare Email Sending takes. Cloudflare writes the Date, Message-ID and MIME headers
+   and encodes the text, so nothing here builds raw headers. Without replyTo, the message says how to answer instead. */
+export function composeEmail({ form, values, from, fromName, to, replyTo, page, date = new Date() }) {
   const lines = [form.intro, ''];
   for (const [key, spec] of Object.entries(form.fields)) {
     if (spec.flag) {
@@ -167,23 +147,25 @@ export function composeEmail({ form, values, from, fromName, to, page, date = ne
       lines.push(`${spec.label}: ${values[key]}`);
     }
   }
-  lines.push('', `Reply to this email to answer ${values.name} directly.`, `Sent from ${page} on ${formatWhen(date)}.`);
-  const body = lines.join('\n').replace(/\n{3,}/g, '\n\n').replace(/\n/g, '\r\n');
-  const domain = from.split('@')[1];
-  const headers = [
-    `From: ${displayName(fromName)} <${from}>`,
-    `To: <${to}>`,
-    `Reply-To: <${values.email}>`,
-    `Subject: ${headerText(form.subject(values))}`,
-    `Date: ${date.toUTCString().replace(/GMT$/, '+0000')}`,
-    `Message-ID: <${id}@${domain}>`,
-    'MIME-Version: 1.0',
-    'Content-Type: text/plain; charset=UTF-8',
-    'Content-Transfer-Encoding: base64',
-  ];
-  const encoded = base64(new TextEncoder().encode(body)).replace(/.{1,76}/g, '$&\r\n');
-  return `${headers.join('\r\n')}\r\n\r\n${encoded}`;
+  lines.push(
+    '',
+    replyTo
+      ? `Reply to this email to answer ${values.name} directly.`
+      : `Their email address couldn\u2019t be set up for one-click replies. Check it, then write to ${values.name} directly.`,
+    `Sent from ${page} on ${formatWhen(date)}.`,
+  );
+  const message = {
+    from: { email: from, name: fromName },
+    to,
+    subject: form.subject(values),
+    text: lines.join('\n').replace(/\n{3,}/g, '\n\n'),
+  };
+  if (replyTo) message.replyTo = replyTo;
+  return message;
 }
+
+/* One line for the log: Cloudflare's error code (such as E_RECIPIENT_SUPPRESSED) and its message. */
+const describe = (err) => (err && typeof err === 'object' ? [err.code || err.name, err.message].filter(Boolean).join(': ') : String(err));
 
 /* Read the request body, but stop as soon as it passes max bytes, so a huge upload (with no Content-Length, or a
    false one) can't fill the Worker's memory. Returns null when the body is too big. */
@@ -285,16 +267,35 @@ export async function handleForm(request, env, deps) {
 
   const referer = request.headers.get('Referer') || '';
   const page = referer.startsWith(`${url.origin}/`) ? oneLine(referer.split(/[?#]/)[0], 300) : url.origin;
-  /* Each inbox gets its own copy. One that can't be reached (say, an address not yet verified in Email Routing)
-     is logged, and the visitor is told the message failed only if no inbox got it, so a retry never duplicates. */
+  const base = { form, values: checked.values, from: env.FORM_FROM, fromName: `${env.SITE_NAME || 'Website'} website`, page };
+  let replyTo = checked.values.email;
+  const sendTo = async (to) => {
+    if (replyTo) {
+      try {
+        return await deps.sendEmail(composeEmail({ ...base, to, replyTo }));
+      } catch (err) {
+        if (!err || err.code !== 'E_VALIDATION_ERROR') throw err;
+      }
+      /* Cloudflare checks addresses more strictly than the form does. If it refused the visitor's address as the
+         reply address, send without one (the address is still in the message) and leave it off for the other inboxes. */
+      await deps.sendEmail(composeEmail({ ...base, to, replyTo: '' }));
+      replyTo = '';
+      console.warn('form handler: Cloudflare refused the visitor\u2019s address as a reply address, so it was left off');
+      return undefined;
+    }
+    return deps.sendEmail(composeEmail({ ...base, to, replyTo: '' }));
+  };
+
+  /* Each inbox gets its own copy. One that can't be reached (say, an address not yet verified in this Cloudflare
+     account, or one Cloudflare has paused after a bounce or a spam report) is logged, and the visitor is told the
+     message failed only if no inbox got it, so a retry never duplicates. */
   let sent = 0;
   for (const [i, to] of recipients.entries()) {
     try {
-      const raw = composeEmail({ form, values: checked.values, from: env.FORM_FROM, fromName: `${env.SITE_NAME || 'Website'} website`, to, page });
-      await deps.sendEmail({ from: env.FORM_FROM, to, raw });
+      await sendTo(to);
       sent++;
     } catch (err) {
-      console.error(`form handler: sending to inbox ${i + 1} of ${recipients.length} failed: ${err && err.message ? err.message : err}`);
+      console.error(`form handler: sending to inbox ${i + 1} of ${recipients.length} failed: ${describe(err)}`);
     }
   }
   if (!sent) return fail(502, SAY.notSent);

@@ -24,6 +24,7 @@ What it costs: GitHub and Cloudflare are free at this size. Page views are unlim
 | Form handler | `worker/form.js` |
 | Cloudflare settings | `wrangler.jsonc` |
 | Checks that run before anything is published | `tests/` |
+| Monthly update proposals for Cloudflare's tool | `.github/dependabot.yml` |
 
 ## Commands
 
@@ -39,28 +40,47 @@ You need Node.js 22 or newer. Run `npm install` once to get Cloudflare's tool.
 
 ## One-time setup
 
-A board member does this once, signed in to their own accounts. It takes about an hour. Every step that needs a password, a payment or an approval is theirs to do.
+A board member does the account steps, signed in to their own accounts. Every step that needs a password, a payment or an approval is theirs to do.
 
 ### GitHub
 
 1. **Create the organization.** Profile picture → Settings → Organizations → New organization → Free. Use a ministry email address if there is one.
 2. **Require two-step sign-in.** In the organization: Settings → Authentication security → "Require two-factor authentication for everyone in your organization".
-3. **Add a second owner.** Settings → People → Invite member, role Owner. GitHub recommends never having fewer than two owners.
-4. **Create the repository.** The person who maintains the site creates it from the site folder, which also uploads the site: `gh repo create <organization>/website --public --source . --remote origin --push`. Its default branch must be `main`. The build treats every other branch as a preview, and preview forms send nothing.
-5. **Protect `main`.** In the repository: Settings → Rules → Rulesets → New ruleset → New branch ruleset.
-   - Name: `Protect main`. Set Enforcement status to **Active**, since it starts as Disabled.
-   - Target branches: Add target → Include default branch.
-   - Keep "Restrict deletions" and "Block force pushes" on.
-   - Turn on "Require a pull request before merging", with 1 required approval and "Dismiss stale pull request approvals when new commits are pushed".
-   - Leave "Require approval of the most recent reviewable push" off. With only two people, it can leave a change that nobody is allowed to approve.
-   - Leave the bypass list empty.
+3. **Add owners.** On the organization's page, open the People tab → Invite member, and choose the role Owner: a second board member, and the person who maintains the site. GitHub recommends never having fewer than two owners.
+4. **Keep email addresses private.** Everyone who makes changes: profile picture → Settings → Emails → tick "Keep my email addresses private" and "Block command line pushes that expose my email". Commits are public, so they should carry GitHub's private noreply address.
 
-   GitHub enforces rulesets free of charge only on **public** repositories. A private repository needs the GitHub Team plan, at $4 per person per month. Without either, approvals are a habit rather than a lock.
+### The repository
+
+The maintainer creates it from the site folder, as public, which also uploads the site:
+`gh repo create <organization>/website --public --source . --remote origin --push`. Its default branch must be `main`: the build treats every other branch as a preview, and preview forms send nothing.
+
+The maintainer then switches on these settings. An owner can check them in the repository's Settings:
+
+| Where in Settings | Setting |
+|---|---|
+| General → Features | Wikis, Issues and Projects off. Pull requests: **Collaborators only**, so people outside the organization can't open them. |
+| General → Pull Requests | Squash merging only, so each change is one step in the history. Branches are deleted automatically once merged. |
+| Actions → General | GitHub Actions disabled. The site doesn't use it, and Dependabot still runs without it. |
+| Advanced Security | Secret Protection and Push protection on, so passwords and keys can't be uploaded by mistake. Dependency graph, Dependabot alerts and Dependabot security updates on. Private vulnerability reporting on. |
+| Rules → Rulesets | `Protect main`, below. |
+
+**Protect `main`.** To check it, or to set it up by hand: Settings → Rules → Rulesets → New ruleset → New branch ruleset.
+
+- Name: `Protect main`. Set Enforcement status to **Active**, since it starts as Disabled.
+- Target branches: Add target → Include default branch.
+- Keep "Restrict deletions" and "Block force pushes" on.
+- Turn on "Require a pull request before merging", with 1 required approval and "Dismiss stale pull request approvals when new commits are pushed".
+- Leave "Require approval of the most recent reviewable push" off. With only two people, it can leave a change that nobody is allowed to approve.
+- Leave the bypass list empty.
+
+This rule is free because the repository is public. On a private repository, GitHub enforces it only on paid plans (GitHub Team is $4 per person per month).
+
+Once a month Dependabot proposes updates to Cloudflare's tool, waiting a week after each release so a bad one is caught first (`.github/dependabot.yml`). Merge or close each proposal: one left open for 90 days pauses Dependabot.
 
 ### Cloudflare
 
-1. **Create the account** with a ministry email address, turn on two-step sign-in, and add a second administrator under Manage Account → Members.
-2. **Connect the repository.** Workers & Pages → Create application → GitHub. Sign in to GitHub, authorize "Cloudflare Workers and Pages", and install it on the organization with **Only select repositories**, choosing this one. Only an organization owner can install it.
+1. **Use the account that holds the domain.** choosejoyoutreach.org is registered in a Cloudflare account, and its email is set up there. Create the Worker in that same account: Custom Domains and email sending work only for domains in the Worker's own account. Turn on two-step sign-in. Under Manage Account → Members, add a second board member with the role **Super Administrator - All Privileges**, so someone else can manage billing and members too, and ask them to turn on two-step sign-in.
+2. **Connect the repository.** Workers & Pages → Create application → GitHub. Sign in to GitHub, authorize "Cloudflare Workers and Pages", and install it on the organization with **Only select repositories**, choosing this one. Only an organization owner can install it. Let Cloudflare create the build token. The token belongs to whoever connects the repository, so if that person leaves the Cloudflare account, builds stop until someone else creates a new one (the Worker → Settings → Build → API token).
 3. **Build settings:**
 
    | Setting | Value |
@@ -73,6 +93,15 @@ A board member does this once, signed in to their own accounts. It takes about a
 
 4. **Save and Deploy.** The review draft appears at `choose-joy-outreach.<account name>.workers.dev`.
 5. **Branch control.** In the Worker's Settings → Build → Branch control, check that the production branch is `main` and tick "Enable Preview Builds". From then on every pull request gets a preview link.
+6. **Make sure the domain renews.** Domain Registration → Manage domains: Auto-renew should be on for choosejoyoutreach.org, which otherwise expires on 24 July 2027. The account's primary payment method must be a card or PayPal: Apple Pay can't renew automatically, and account credit can't pay for domains. Check that the domain's contact email address is verified, because an unverified domain is suspended and both the site and email stop.
+
+### The domain's email (already set up)
+
+As public DNS showed on 20 December 2026:
+
+- **Email Routing** is on, so mail to info@choosejoyoutreach.org is forwarded to the inbox the board chose.
+- **Email Sending** is set up, so the website can send form messages as website@choosejoyoutreach.org, signed for the domain.
+- **DMARC** is `p=reject`: mail claiming to come from the domain is refused unless Cloudflare sent it. Don't add a second `_dmarc` record. It also means nobody can send as info@ from Gmail or another provider until that provider is set up for the domain.
 
 ## Before launch
 
@@ -87,38 +116,35 @@ Until launch day, Cloudflare publishes the **review draft**:
 
 **In Cloudflare (a board member):**
 
-1. **Domain.** Buy the domain through Cloudflare (the Worker's Domains tab, or Domains → Register), in the ministry's legal name.
-2. **Email.** Turn on Email Routing for the domain (under Email Service). Create the public address, for example `hello@` followed by the domain, and forward it to the board's inbox. Verify each receiving inbox by clicking the link in Cloudflare's email.
-3. **DMARC.** Email Routing doesn't add a DMARC record. Add exactly one, a TXT record named `_dmarc` with the value `v=DMARC1; p=none`, so mail from the domain is trusted.
-4. **Spam check.** Turnstile → Add widget, mode Managed, hostname: the domain. Adding the domain also covers www and other subdomains.
-5. **Secrets.** In the Worker → Settings → Variables and Secrets, add two secrets:
+1. **Spam check.** Turnstile → Add widget: name `Website`, hostname `choosejoyoutreach.org` (this also covers www), mode Managed. Send the **site key** to the maintainer; it's public. Keep the **secret key** private.
+2. **Where messages go.** Form messages go to the same inbox that info@ forwards to (Email Service → Email Routing → Routing rules shows which). On Cloudflare's free plan the website can send only to verified destination addresses, and info@ itself isn't one, so it sends straight to that inbox. Check that the inbox shows as Verified under Email Routing → Destination addresses. If info@ is ever pointed somewhere else, change `FORM_TO` to match.
+3. **Secrets.** In the Worker → Settings → Variables and Secrets, add two secrets:
    - `TURNSTILE_SECRET`: the widget's secret key.
-   - `FORM_TO`: the verified inbox that receives form messages. Separate several with commas.
+   - `FORM_TO`: the inbox from step 2. Separate several with commas. It's a secret so that personal addresses stay out of this public repository.
+4. **HTTPS.** SSL/TLS → Edge Certificates → turn on Always Use HTTPS.
+5. **Email preview off.** Email Service → Email Sending → choosejoyoutreach.org → Settings → turn off "Enable email preview". It's on by default, and it keeps a full copy of every form message for about seven days, readable by anyone who can open the account.
 
-**One pull request.** The launch build stops while anything is missing or still a placeholder, so its check stays red until everything is ready.
+**The launch pull request (the maintainer).** The launch build stops while anything is missing or still a placeholder, so its check stays red until everything is ready.
 
-1. In `src/site.json`, fill in:
-   - `ein`
-   - `email`
-   - `mailingAddress`
-   - `baseUrl`, for example `https://example.org`, with no slash at the end
-   - `turnstileSiteKey`: the widget's site key, which is public
-
-   Then set `"forms": "live"` and `"live": true`.
-2. In `wrangler.jsonc`:
-   - Set `FORM_FROM` to an address on the domain, for example `website@` followed by the domain.
-   - Add the domain and its www version under `"routes"`, as the comment in the file shows. A Custom Domain covers only its exact name, so www needs its own entry.
-   - Set `"workers_dev": false`, so the workers.dev address stops serving the live site.
+1. In `src/site.json`, fill in `ein`, `mailingAddress` and `turnstileSiteKey`, then set `"forms": "live"` and `"live": true`. (`baseUrl` and `email` are already filled in.)
+2. In `wrangler.jsonc`, add the domain and its www version under `"routes"`, as the comment in the file shows, and leave `"workers_dev": true` for now. When it's merged, Cloudflare creates both addresses and their certificates.
+3. Once both addresses load, a second pull request sets `"workers_dev": false`, so the workers.dev address stops serving the live site. Doing both at once could leave the site with no working address for a while if the domain step failed.
 
 **After it's live:**
 
-- Send a test message through both forms.
-- Optional: in Cloudflare, create a redirect rule from the template "Redirect from WWW to root", so www addresses switch to the main one. Every page already tells search engines which address is the main one.
+- Send a test message through both forms. In Cloudflare, Email Sending → Activity log should list each one as Delivered. In the inbox, "Show original" should show `dkim=pass` and `dmarc=pass`.
+- Check that **Email preview** is still off (step 5 above).
+- Create a redirect rule from the template "Redirect from WWW to root". Change its request URL to `http*://www.*` and its target to `https://${2}`, so plain http:// addresses are caught too. Every page already tells search engines which address is the main one.
 - Turn on Web Analytics for the domain in Cloudflare. It uses no cookies, and the site's security rules already allow it. If no visits show up after a day, add Cloudflare's snippet to `src/layout.html`.
+- **Never mark a website message as spam.** After a spam report Cloudflare can stop sending to that inbox for good. If form messages stop arriving, look in Email Sending → Activity log and Suppressions, and remove the inbox from Suppressions.
 
 ## Rules for this repository
 
 - Never put passwords, keys, tokens or personal phone numbers and emails here. Cloudflare keeps the two secrets.
 - Passport, medical and emergency-contact details for trips never go on the website or in this repository.
 - The GitHub organization and the Cloudflare account belong to the ministry. Each has at least two administrators, and every administrator uses two-step sign-in.
-- If the repository is public, everything in it, including pull request comments, is public too. Discuss private matters by email or in board meetings.
+- The repository is public. Anyone can read everything in it, including its full history and every pull request comment, so discuss private matters by email or in board meetings.
+- Only give write access to people you trust. Cloudflare builds every branch pushed here, using the ministry's build token.
+- Commit with your GitHub noreply address (`git config user.email`), never a personal one.
+- Anyone can view and copy the photos here on GitHub, just as on the website. Add only photos the ministry may publish.
+- There's no license file, so the code and words stay the ministry's. GitHub's terms still let anyone view the repository and copy it within GitHub.

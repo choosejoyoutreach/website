@@ -5,6 +5,10 @@ updates:
     directory: /
     schedule:
       interval: monthly
+    # Wait a week after a new version comes out, so a bad release is caught by others before our builds run it.
+    # (Security fixes are not delayed.)
+    cooldown:
+      default-days: 7
     groups:
       tools:
         patterns: ["*"]

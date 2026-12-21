@@ -1,7 +1,7 @@
 /* Tests for the form handler. Run with: npm test (plain Node, no Cloudflare account needed). */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { handleForm, composeEmail, headerText, oneLine, multiLine, isEmail, validate, verifyTurnstile, FORMS } from '../worker/form.js';
+import { handleForm, composeEmail, oneLine, multiLine, isEmail, validate, verifyTurnstile, FORMS } from '../worker/form.js';
 
 const ORIGIN = 'https://example.org';
 const ENV = { TURNSTILE_SECRET: 'real-secret', FORM_TO: 'board@example.net, second@example.net', FORM_FROM: 'website@example.org', SITE_NAME: 'Choose Joy Outreach' };
@@ -33,16 +33,18 @@ function deps({ human = true, sendFails = false, failFor = [] } = {}) {
   };
 }
 
-/* Collect console.error lines instead of printing them. */
-async function quietErrors(fn) {
+/* Collect console.error (and console.warn) lines instead of printing them. */
+async function quietErrors(fn, { warnings } = {}) {
   const lines = [];
-  const original = console.error;
+  const original = { error: console.error, warn: console.warn };
   console.error = (...args) => lines.push(args.join(' '));
-  try { await fn(); } finally { console.error = original; }
+  console.warn = (...args) => (warnings ? warnings.push(args.join(' ')) : lines.push(args.join(' ')));
+  try { await fn(); } finally { Object.assign(console, original); }
   return lines;
 }
 
-const decodeBody = (raw) => Buffer.from(raw.split('\r\n\r\n')[1].replace(/\r\n/g, ''), 'base64').toString('utf8');
+/* An error shaped like the ones Cloudflare's email binding throws. */
+const cloudflareError = (code, message = 'refused') => Object.assign(new Error(message), { code });
 
 test('a good contact message is checked by Turnstile and emailed to every recipient', async () => {
   const d = deps();
@@ -54,16 +56,18 @@ test('a good contact message is checked by Turnstile and emailed to every recipi
   assert.equal(d.calls.verify[0].hostname, 'example.org');
   assert.equal(d.calls.verify[0].secret, 'real-secret');
   assert.deepEqual(d.calls.send.map((m) => m.to), ['board@example.net', 'second@example.net']);
-  const raw = d.calls.send[0].raw;
-  assert.match(raw, /^From: "Choose Joy Outreach website" <website@example\.org>\r\n/);
-  assert.match(raw, /\r\nTo: <board@example\.net>\r\n/);
-  assert.match(raw, /\r\nReply-To: <jane@example\.com>\r\n/);
-  assert.match(raw, /\r\nSubject: Website message: Volunteering with us \(Jane Doe\)\r\n/);
-  const body = decodeBody(raw);
-  assert.match(body, /Name: Jane Doe/);
-  assert.match(body, /Email updates: Yes, please add them to the updates list/);
-  assert.match(body, /Message:\r\nHello!\r\nCan I help\?/);
-  assert.match(body, /Sent from https:\/\/example\.org\/contact on /);
+  const msg = d.calls.send[0];
+  assert.deepEqual(Object.keys(msg).sort(), ['from', 'replyTo', 'subject', 'text', 'to']);
+  assert.deepEqual(msg.from, { email: 'website@example.org', name: 'Choose Joy Outreach website' });
+  assert.equal(msg.to, 'board@example.net');
+  assert.equal(msg.replyTo, 'jane@example.com');
+  assert.equal(msg.subject, 'Website message: Volunteering with us (Jane Doe)');
+  assert.match(msg.text, /Name: Jane Doe/);
+  assert.match(msg.text, /Email updates: Yes, please add them to the updates list/);
+  assert.match(msg.text, /Message:\nHello!\nCan I help\?/);
+  assert.match(msg.text, /Reply to this email to answer Jane Doe directly\./);
+  assert.match(msg.text, /Sent from https:\/\/example\.org\/contact on /);
+  assert.doesNotMatch(msg.text, /\r/);
 });
 
 test('without JavaScript the browser is redirected to a page', async () => {
@@ -79,9 +83,9 @@ test('the trip interest form sends its own fields', async () => {
   const d = deps();
   const res = await handleForm(post({ 'form-name': 'trip-interest', name: 'Sam Lee', email: 'sam@example.com', phone: '512 555 0100', home: 'Georgetown', message: '', 'cf-turnstile-response': 't' }), ENV, d);
   assert.equal(res.status, 200);
-  const raw = d.calls.send[0].raw;
-  assert.match(raw, /Subject: Malawi 2027 trip interest: Sam Lee\r\n/);
-  const body = decodeBody(raw);
+  const msg = d.calls.send[0];
+  assert.equal(msg.subject, 'Malawi 2027 trip interest: Sam Lee');
+  const body = msg.text;
   assert.match(body, /Phone: 512 555 0100/);
   assert.match(body, /City or home church: Georgetown/);
   assert.match(body, /\(left blank\)/);
@@ -197,7 +201,7 @@ test('line breaks count once toward the message limit', async () => {
   const d = deps();
   const res = await handleForm(post({ ...CONTACT, message }), ENV, d);
   assert.equal(res.status, 200);
-  assert.match(decodeBody(d.calls.send[0].raw), /x{32}\r\nx{32}/);
+  assert.match(d.calls.send[0].text, /x{32}\nx{32}/);
   const tooLong = await handleForm(post({ ...CONTACT, message: `${'y'.repeat(4999)}\r\nyy` }), ENV, deps());
   assert.equal(tooLong.status, 400);
 });
@@ -209,27 +213,88 @@ test('nothing a visitor types can add an email header', async () => {
   assert.equal(res.status, 400);
   const d2 = deps();
   await handleForm(post({ ...CONTACT, name: 'Eve\r\nBcc: victim@example.com', topic: 'x\nCc: a@b.co' }), ENV, d2);
-  const headers = d2.calls.send[0].raw.split('\r\n\r\n')[0];
-  assert.doesNotMatch(headers, /\r\nBcc:/i);
-  assert.doesNotMatch(headers, /\r\nCc:/i);
-  assert.match(headers, /Subject: Website message: x Cc: a@b\.co \(Eve Bcc: victim@example\.com\)/);
+  const msg = d2.calls.send[0];
+  assert.deepEqual(Object.keys(msg).sort(), ['from', 'replyTo', 'subject', 'text', 'to'], 'no cc, bcc or extra headers');
+  assert.equal(msg.subject, 'Website message: x Cc: a@b.co (Eve Bcc: victim@example.com)');
+  assert.doesNotMatch(msg.subject, /[\r\n]/);
 });
 
-test('non-English names are encoded correctly in the subject', () => {
+test('non-English names reach the subject as typed, and the time is in Central time', () => {
   const values = { name: 'Zoë Ñúñez 李', email: 'z@example.com', topic: 'Giving', message: 'Merci', updates: false };
-  const raw = composeEmail({ form: FORMS.contact, values, from: 'website@example.org', fromName: 'Site', to: 'a@example.net', page: ORIGIN, date: new Date('2026-12-20T18:00:00Z'), id: 'fixed' });
-  const subject = raw.match(/\r\nSubject: ([\s\S]*?)\r\n(?! )/)[1];
-  const decoded = subject.split('\r\n ').map((w) => Buffer.from(w.slice(10, -2), 'base64').toString('utf8')).join('');
-  assert.equal(decoded, 'Website message: Giving (Zoë Ñúñez 李)');
-  for (const word of subject.split('\r\n ')) assert.ok(word.length <= 75, `encoded word too long: ${word.length}`);
-  assert.match(raw, /\r\nDate: Sun, 20 Dec 2026 18:00:00 \+0000\r\n/);
-  assert.match(raw, /\r\nMessage-ID: <fixed@example\.org>\r\n/);
-  assert.match(decodeBody(raw), /Dec 20, 2026, 12:00\u202fPM Central time|Dec 20, 2026, 12:00 PM Central time/);
+  const msg = composeEmail({ form: FORMS.contact, values, from: 'website@example.org', fromName: 'Site', to: 'a@example.net', replyTo: 'z@example.com', page: ORIGIN, date: new Date('2026-12-20T18:00:00Z') });
+  assert.equal(msg.subject, 'Website message: Giving (Zoë Ñúñez 李)');
+  assert.match(msg.text, /Dec 20, 2026, 12:00\u202fPM Central time|Dec 20, 2026, 12:00 PM Central time/);
+  const noReply = composeEmail({ form: FORMS.contact, values, from: 'website@example.org', fromName: 'Site', to: 'a@example.net', replyTo: '', page: ORIGIN });
+  assert.equal('replyTo' in noReply, false);
+  assert.match(noReply.text, /couldn\u2019t be set up for one-click replies/);
 });
 
-test('header text helpers', () => {
-  assert.equal(headerText('Plain words'), 'Plain words');
-  assert.ok(headerText('é'.repeat(100)).split('\r\n ').every((w) => w.length <= 75));
+test('if Cloudflare refuses the visitor\u2019s address as a reply address, the message still goes out without it', async () => {
+  const sent = [];
+  let attempts = 0;
+  const d = deps();
+  d.sendEmail = async (msg) => {
+    attempts++;
+    if (msg.replyTo) throw cloudflareError('E_VALIDATION_ERROR', 'invalid reply_to');
+    sent.push(msg);
+  };
+  const warnings = [];
+  let res;
+  const logged = await quietErrors(async () => { res = await handleForm(post(CONTACT), ENV, d); }, { warnings });
+  assert.equal(res.status, 200);
+  assert.deepEqual(sent.map((m) => m.to), ['board@example.net', 'second@example.net']);
+  assert.ok(sent.every((m) => !('replyTo' in m) && /jane@example\.com/.test(m.text) && /one-click replies/.test(m.text)));
+  assert.equal(attempts, 3, 'the second inbox is not tried with the refused address again');
+  assert.equal(logged.length, 0);
+  assert.equal(warnings.length, 1);
+});
+
+test('other sending errors are not retried, and their Cloudflare code is logged', async () => {
+  let attempts = 0;
+  const d = deps();
+  d.sendEmail = async () => { attempts++; throw cloudflareError('E_RECIPIENT_SUPPRESSED', 'recipient is suppressed'); };
+  let res;
+  const logged = await quietErrors(async () => { res = await handleForm(post(CONTACT), ENV, d); });
+  assert.equal(res.status, 502);
+  assert.equal(attempts, 2);
+  assert.match(logged[0], /inbox 1 of 2 failed: E_RECIPIENT_SUPPRESSED: recipient is suppressed/);
+  const validation = deps();
+  let tries = 0;
+  validation.sendEmail = async () => { tries++; throw cloudflareError('E_VALIDATION_ERROR'); };
+  await quietErrors(async () => { res = await handleForm(post(CONTACT), ENV, validation); });
+  assert.equal(res.status, 502);
+  assert.equal(tries, 4, 'with and without the reply address, once per inbox, then it gives up');
+});
+
+test('the Worker hands Cloudflare a plain message object, and passes other addresses on', async () => {
+  const { default: worker } = await import('../worker/index.js');
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response(JSON.stringify({ success: true, action: 'contact', hostname: 'example.org' }));
+  try {
+    const sent = [];
+    const env = { ...ENV, SEND_EMAIL: { send: async (m) => { sent.push(m); return { messageId: 'id-1' }; } } };
+    const res = await worker.fetch(post(CONTACT), env);
+    assert.equal(res.status, 200);
+    assert.equal(sent.length, 2);
+    assert.equal(Object.getPrototypeOf(sent[0]), Object.prototype, 'a plain object, not a wrapper');
+    assert.deepEqual(Object.keys(sent[0]).sort(), ['from', 'replyTo', 'subject', 'text', 'to']);
+    assert.deepEqual(sent[0].from, { email: 'website@example.org', name: 'Choose Joy Outreach website' });
+    assert.equal(sent[0].to, 'board@example.net');
+    assert.equal(sent[0].replyTo, 'jane@example.com');
+    assert.match(sent[0].text, /Message:\nHello!/);
+    let missing;
+    await quietErrors(async () => { missing = await worker.fetch(post(CONTACT), ENV); });
+    assert.equal(missing.status, 502, 'without the email binding the visitor is told it failed');
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+  const other = await worker.fetch(new Request(`${ORIGIN}/api/other`), {});
+  assert.equal(other.status, 404);
+  const page = await worker.fetch(new Request(`${ORIGIN}/give`), { ASSETS: { fetch: async () => new Response('a page') } });
+  assert.equal(await page.text(), 'a page');
+});
+
+test('text helpers', () => {
   assert.equal(oneLine(' a\r\n b\t c ', 100), 'a b c');
   assert.equal(oneLine('abcdef', 3), 'abc');
   assert.equal(multiLine('a\r\nb\u0007c', 100), 'a\nbc');

@@ -4,7 +4,6 @@
   Cloudflare serves every page, photo and file straight from the built site (dist/). This script runs only
   for addresses under /api/ (see "run_worker_first" in wrangler.jsonc), which today means the forms.
 */
-import { EmailMessage } from 'cloudflare:email';
 import { handleForm, verifyTurnstile } from './form.js';
 
 export default {
@@ -13,7 +12,8 @@ export default {
     if (pathname === '/api/form') {
       return handleForm(request, env, {
         verifyTurnstile,
-        sendEmail: ({ from, to, raw }) => env.SEND_EMAIL.send(new EmailMessage(from, to, raw)),
+        /* Cloudflare Email Sending writes the headers, signs the message for our domain (DKIM) and delivers it. */
+        sendEmail: (message) => env.SEND_EMAIL.send(message),
       });
     }
     if (pathname.startsWith('/api/')) {
