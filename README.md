@@ -1,6 +1,6 @@
 # Choose Joy Outreach website
 
-The public website of Choose Joy Outreach. It's plain HTML pages, built by one small script with no outside code. Cloudflare hosts it. One tiny program on Cloudflare (a "Worker") emails form messages to the ministry.
+The public website of Choose Joy Outreach, live at https://choosejoyoutreach.org since 21 December 2026. It's plain HTML pages, built by one small script with no outside code. Cloudflare hosts it. One tiny program on Cloudflare (a "Worker") emails form messages to the ministry.
 
 What it costs: GitHub and Cloudflare are free at this size. Page views are unlimited, the Worker runs only for form messages, and the spam check and email forwarding are free. The only bill is the domain, about $11 a year.
 
@@ -104,6 +104,8 @@ As public DNS showed on 20 December 2026:
 - **DMARC** is `p=reject`: mail claiming to come from the domain is refused unless Cloudflare sent it. Don't add a second `_dmarc` record. It also means nobody can send as info@ from Gmail or another provider until that provider is set up for the domain.
 
 ## Before launch
+
+The site launched on 21 December 2026. This section and the next are kept as a record, and as the steps to follow if the set-up ever has to be rebuilt.
 
 Until launch day, Cloudflare publishes the **review draft**:
 
