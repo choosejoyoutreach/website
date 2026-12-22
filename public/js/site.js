@@ -116,6 +116,27 @@
       });
     }
 
+    /* Give page: Zeffy's giving form tells the page each time the donor moves to another step. The frame
+       then fits that step (choosing an amount is short and checkout is long: see .give-card__embed in
+       site.css), and if the top of the frame has scrolled out of sight, the page brings it back so the
+       donor sees where the new step starts. Only messages from the form's own frame count. Without them
+       the form still works: the frame keeps its first height and checkout scrolls inside it. */
+    var embed = d.querySelector('.give-card__embed');
+    var frame = embed && embed.querySelector('iframe');
+    if (frame) {
+      window.addEventListener('message', function (e) {
+        if (e.origin !== 'https://www.zeffy.com' || e.source !== frame.contentWindow) return;
+        var data = e.data;
+        if (typeof data === 'string') {
+          try { data = JSON.parse(data); } catch (x) { return; }
+        }
+        if (!data || data.type !== 'zeffy-embed:step-changed' || typeof data.step !== 'string') return;
+        embed.classList.toggle('is-checkout', data.step !== 'selection' && data.step !== 'pushMonthly');
+        var clear = header ? header.getBoundingClientRect().bottom : 0;
+        if (d.activeElement === frame && embed.getBoundingClientRect().top < clear) embed.scrollIntoView({ block: 'start' });
+      });
+    }
+
     /* Printing opens every answer so the whole page is on paper. */
     window.addEventListener('beforeprint', function () {
       d.querySelectorAll('details').forEach(function (x) { x.open = true; });

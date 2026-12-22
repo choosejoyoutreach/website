@@ -33,6 +33,8 @@ What it costs: GitHub and Cloudflare are free at this size. Page views are unlim
 
 If both are emptied, the Give, Questions and Privacy pages switch back to the wording for giving through Somebody Cares Malawi (`partnerUrl`).
 
+The form's frame fits the step the donor is on: short for choosing an amount, long for checkout. Zeffy's form reports each step change to the page, and `public/js/site.js` resizes the frame, accepting messages only from the form's own frame on `https://www.zeffy.com`. The heights in `public/css/site.css` (`.give-card__embed`) were measured from Zeffy's form in December 2026. If Zeffy stops reporting steps, giving still works: the frame keeps its first height and checkout scrolls inside it. If a step later shows a scroll bar or a large empty space, measure again.
+
 ## Commands
 
 You need Node.js 22 or newer. Run `npm install` once to get Cloudflare's tool.

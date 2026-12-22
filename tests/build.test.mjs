@@ -307,3 +307,13 @@ test('the build refuses to empty the project, a folder above it, or its sources'
     assert.ok(existsSync(join(p.dir, 'wrangler.jsonc')), 'the settings are still there');
   } finally { p.cleanup(); }
 });
+
+test('the Give page script listens only to the giving form\u2019s own frame, and never turns a message into markup', () => {
+  const js = readFileSync(join(ROOT, 'public', 'js', 'site.js'), 'utf8');
+  assert.match(js, /if \(e\.origin !== 'https:\/\/www\.zeffy\.com' \|\| e\.source !== frame\.contentWindow\) return;/);
+  assert.doesNotMatch(js, /innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(|new Function/);
+  /* Without the script (or if it stops), the frame keeps a height that fits most of checkout. */
+  const css = readFileSync(join(ROOT, 'public', 'css', 'site.css'), 'utf8');
+  assert.match(css, /\n\.give-card__embed iframe \{[^}]*height: 72rem;/);
+  assert.match(css, /\n\.js \.give-card__embed\.is-checkout iframe \{ height: 127rem; \}/);
+});
