@@ -185,6 +185,15 @@ function cleanLinks(html) {
   return html.replace(/(\s(?:href|action)=")([\w-]+)\.html((?:\?[^"#]*)?(?:#[^"]*)?)"/g, (_, attr, name, rest) => `${attr}${name === 'index' ? './' : name}${rest}"`);
 }
 
+/* "give" becomes "/give", "./" becomes "/" and "css/site.css" becomes "/css/site.css". Full addresses, root paths,
+   #fragments and ?queries stay as they are. Used on the not-found page, which a host shows at any address. */
+function rootRelative(html) {
+  const fix = (url) => (url === '' || /^([a-z][a-z0-9+.-]*:|[/#?])/i.test(url) ? url : `/${url.replace(/^\.\//, '')}`);
+  return html
+    .replace(/(\s(?:href|src|action|poster)=")([^"]*)"/g, (_, attr, url) => `${attr}${fix(url)}"`)
+    .replace(/(\s(?:image)?srcset=")([^"]*)"/g, (_, attr, list) => `${attr}${list.split(',').map((part) => part.trim().replace(/^\S+/, fix)).join(', ')}"`);
+}
+
 function render(pageFile) {
   const raw = read(`src/pages/${pageFile}`);
   const head = raw.match(/^<!--page\s+([\s\S]*?)-->\s*/);
@@ -207,9 +216,10 @@ function render(pageFile) {
   html = html.replace(/<!--[\s\S]*?-->\s*/g, '');
   /* Utility pages (thank-you, not found) stay out of search results. Review builds already say noindex everywhere. */
   if (page.noindex && !flags.review) html = html.replace('</title>', '</title>\n<meta name="robots" content="noindex">');
-  /* A host shows the not-found page at any address, so its links must start from the site root. */
-  if ((production || deploy) && pageFile === '404.html') html = html.replace('<head>', '<head>\n<base href="/">');
   if (deploy) html = cleanLinks(html);
+  /* A host shows the not-found page at any address, so its links must start from the site root. Each link is
+     rewritten instead of adding <base href="/">, which would also send the "Skip to content" link (#main) to the home page. */
+  if ((production || deploy) && pageFile === '404.html') html = rootRelative(html);
   return html;
 }
 
