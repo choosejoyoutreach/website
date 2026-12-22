@@ -434,3 +434,18 @@ test('anchors and focused fields stay clear of the fixed header, counted once', 
   /* The padding already clears the header: a margin that adds it again would leave a gap twice as tall. */
   assert.doesNotMatch(css, /scroll-margin-top: calc\(var\(--header-h\)/);
 });
+
+test('the stewardship figure says where the rest goes, without the card fees Zeffy gifts don\u2019t carry', () => {
+  const giving = { formUrl: 'https://www.zeffy.com/embed/donation-form/example', pageUrl: 'https://www.zeffy.com/donation-form/example', partnerUrl: 'https://somebodycaresmalawi.com/landing/' };
+  const p = project({ site: { ...LAUNCH, giving }, formFrom: 'website@example.org' });
+  try {
+    const r = p.run(['--deploy', '--out', 'dist']);
+    assert.ok(r.ok, r.log);
+    for (const page of ['index.html', 'give.html', 'faq.html', 'who-we-are.html']) {
+      const html = p.read(page);
+      assert.doesNotMatch(html, /credit card fees|withheld/, `${page} still says card fees are withheld`);
+      assert.match(html, /About 95–97%/, `${page} lost the figure`);
+      assert.match(html, /bank and transfer fees and basic(?:&nbsp;|\s)administration/, `${page} doesn't say where the rest goes`);
+    }
+  } finally { p.cleanup(); }
+});
