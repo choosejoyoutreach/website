@@ -174,15 +174,21 @@ test('the giving pages describe the partner\u2019s page until our giving form is
     assert.match(give, /<iframe title="Donation form" src="https:\/\/www\.zeffy\.com\/embed\/donation-form\/example\?embed-version=v2&amp;embedId=give"/);
     assert.match(give, /using the form above/);
     assert.match(give, /href="https:\/\/www\.zeffy\.com\/donation-form\/example"[^>]*><span>Prefer Apple Pay\?/);
+    /* The security policy must let the form be framed, or the Give page shows an empty box, and Google Pay inside it needs the payment permission. */
+    const headers = after.read('_headers');
+    const frameSrc = headers.match(/frame-src ([^;\n]*)/)[1].split(' ');
+    assert.ok(frameSrc.includes(new URL(giving.formUrl).origin), `frame-src doesn't allow ${new URL(giving.formUrl).origin}`);
+    assert.match(give, /<iframe title="Donation form" [^>]*\ballow="payment \*"/);
+    assert.doesNotMatch(headers, /Permissions-Policy:[^\n]*\bpayment=\(\)/, 'Permissions-Policy turns off payments, which Google Pay in the form needs');
     assert.match(after.read('faq.html'), /Choose “Monthly” on our giving page/);
     assert.match(after.read('privacy.html'), /our giving platform, Zeffy/);
-    /* Zeffy's terms forbid wording meant to discourage its optional contribution. */
-    assert.doesNotMatch(give, /enter&nbsp;0|enter 0|To skip it/);
     for (const page of ['give.html', 'faq.html', 'privacy.html']) {
       const html = after.read(page);
       assert.doesNotMatch(html, /TrustBridge Global/, `${page} still sends online gifts to the partner`);
+      /* Zeffy's terms forbid wording meant to discourage its optional contribution. */
+      assert.doesNotMatch(html, /enter(?:&nbsp;|\s)0|To skip it/, `${page} tells donors how to skip Zeffy's contribution`);
       /* Our Zeffy form has no choice of fund, so no page may promise one. */
-      assert.doesNotMatch(html, /choice of fund|where your gift(?:&nbsp;|\s)goes/, `${page} promises a choice of fund the form doesn't offer`);
+      assert.doesNotMatch(html, /choice of fund|where your gift(?:&nbsp;|\s)goes|purpose of your gift/, `${page} promises a choice of fund the form doesn't offer`);
     }
   } finally { after.cleanup(); }
 });
@@ -192,6 +198,9 @@ test('the build stops if the giving form is not a Zeffy address, or its full pag
     { giving: { formUrl: 'https://example.org/embed/form', pageUrl: 'https://example.org/form' }, error: /"giving\.formUrl" must be a Zeffy address/ },
     { giving: { formUrl: 'http://www.zeffy.com/embed/donation-form/example', pageUrl: 'https://www.zeffy.com/donation-form/example' }, error: /"giving\.formUrl" must be a Zeffy address/ },
     { giving: { formUrl: 'https://www.zeffy.com/embed/donation-form/example?lang=fr', pageUrl: 'https://www.zeffy.com/donation-form/example' }, error: /"giving\.formUrl" must be a Zeffy address/ },
+    { giving: { formUrl: 'https://www.zeffy.com.evil.example/embed/donation-form/example', pageUrl: 'https://www.zeffy.com/donation-form/example' }, error: /"giving\.formUrl" must be a Zeffy address/ },
+    { giving: { formUrl: 'https://www.zeffy.com/embed/donation-form/example ', pageUrl: 'https://www.zeffy.com/donation-form/example' }, error: /"giving\.formUrl" must be a Zeffy address.*\(it is "https:\/\/www\.zeffy\.com\/embed\/donation-form\/example "\)/ },
+    { giving: { formUrl: 'https://www.zeffy.com/embed/donation-form/example', pageUrl: 'https://www.zeffy.com/embed/donation-form/example' }, error: /"giving\.pageUrl" must be/ },
     { giving: { formUrl: 'https://www.zeffy.com/embed/donation-form/example', pageUrl: '' }, error: /"giving\.pageUrl" must be/ },
   ];
   for (const { giving, error } of cases) {

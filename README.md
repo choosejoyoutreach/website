@@ -28,8 +28,9 @@ What it costs: GitHub and Cloudflare are free at this size. Page views are unlim
 
 **Giving links.** The Give page shows the ministry's Zeffy donation form, connected on 22 December 2026 through two settings under `giving` in `src/site.json`:
 
-- `formUrl`: the form's embed address (`https://www.zeffy.com/en-US/embed/donation-form/…`). The site's security rules allow only `https://www.zeffy.com` to be shown inside a page, and the build stops on any other address.
-- `pageUrl`: the form's full Zeffy page. The Give page links to it for Apple Pay, which Zeffy doesn't offer inside an embedded form.
+- `formUrl`: the form's embed address (`https://www.zeffy.com/en-US/embed/donation-form/…`). The site's security rules (`frame-src` in `build.mjs`) let a page show only Zeffy's `https://www.zeffy.com` and Cloudflare's spam check inside it, so the build stops on any form address that doesn't start with `https://www.zeffy.com/`.
+- `pageUrl`: the form's full Zeffy page, not its `/embed/` address. The Give page links to it for Apple Pay, which Zeffy doesn't offer inside an embedded form.
+- In Zeffy, leave "Redirect to your own thank-you page" off for this form. Zeffy opens that page inside the embedded form, and the security rules let only Zeffy's own pages load there (this site's pages refuse to be shown in any frame), so donors would see an error right after giving. Zeffy's own thank-you screen works.
 
 If both are emptied, the Give, Questions and Privacy pages switch back to the wording for giving through Somebody Cares Malawi (`partnerUrl`).
 
