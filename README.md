@@ -16,7 +16,7 @@ What it costs: GitHub and Cloudflare are free at this size. Page views are unlim
 
 | What | Where |
 |---|---|
-| Organisation details: name, EIN, email, mailing address, domain, giving links | `src/site.json` |
+| Organisation details: name, EIN, email, mailing address, domain, giving links (see below) | `src/site.json` |
 | Pages, one file each | `src/pages/` |
 | Header, footer and shared blocks | `src/partials/` |
 | Look and feel | `public/css/site.css` |
@@ -25,6 +25,18 @@ What it costs: GitHub and Cloudflare are free at this size. Page views are unlim
 | Cloudflare settings | `wrangler.jsonc` |
 | Checks that run before anything is published | `tests/` |
 | Monthly update proposals for Cloudflare's tool | `.github/dependabot.yml` |
+
+**Giving links.** The Give page shows the ministry's Zeffy donation form, connected on 22 December 2026 through two settings under `giving` in `src/site.json`:
+
+- `formUrl`: the form's embed address (`https://www.zeffy.com/en-US/embed/donation-form/…`). The site's security rules (`frame-src` in `build.mjs`) let a page show only Zeffy's `https://www.zeffy.com` and Cloudflare's spam check inside it, so the build stops on any form address that doesn't start with `https://www.zeffy.com/`.
+- `pageUrl`: the form's full Zeffy page, not its `/embed/` address. The Give page links to it for Apple Pay, which Zeffy doesn't offer inside an embedded form.
+- In Zeffy, leave "Redirect to your own thank-you page" off for this form. Zeffy opens that page inside the embedded form, and the security rules let only Zeffy's own pages load there (this site's pages refuse to be shown in any frame), so donors would see an error right after giving. Zeffy's own thank-you screen works.
+
+If both are emptied, the Give, Questions and Privacy pages switch back to the wording for giving through Somebody Cares Malawi (`partnerUrl`).
+
+The form's frame fits the form exactly. A short script in `src/pages/give.html` loads the form the way Zeffy's own embed script does. It adds `embed-version=v2` and an `embedId` to the form's address, so the form reports its height whenever it changes, and sets the frame to that height, accepting messages only from the form's own frame on `https://www.zeffy.com`. It brings the form back into view after each step and on the thank-you screen, and, like Zeffy's script, turns off express checkout on iPhones. The frame has the settings of Zeffy's v2 embed (`allowpaymentrequest`, and no `allow`), so Apple Pay can't run inside it (Safari needs `allow="payment"`); the "Prefer Apple Pay?" link above the form opens Zeffy's full page instead. So `formUrl` must have nothing after a `?` or `#`, and the build checks this. If the form hasn't reported a height within 10 seconds, the frame takes a fixed height (72rem, or 84rem on phones) and the form scrolls inside it until a report arrives. The script also marks the card live, which shows the form and its notes: if the script can't run, the form can't load either, so the card shows a note pointing to checks and donor-advised funds instead of an empty frame. This hangs on that script alone, not on `site.js`.
+
+One limit is the same in Zeffy's own embed: if a donor's bank asks them to approve the payment, its box appears in the middle of the form, which on a phone can be well above the Donate button. A note under the form tells donors so.
 
 ## Commands
 
@@ -123,7 +135,7 @@ Until launch day, Cloudflare publishes the **review draft**:
 3. **Secrets.** In the Worker → Settings → Variables and Secrets, add two secrets:
    - `TURNSTILE_SECRET`: the widget's secret key.
    - `FORM_TO`: the inbox from step 2. Separate several with commas. It's a secret so that personal addresses stay out of this public repository.
-4. **HTTPS.** SSL/TLS → Edge Certificates → turn on Always Use HTTPS.
+4. **HTTPS.** SSL/TLS → Edge Certificates → turn on Always Use HTTPS, and set Minimum TLS Version to TLS 1.2 (done on 21 December 2026). TLS 1.0 and 1.1 are retired, and every current browser uses 1.2 or newer.
 5. **Email preview off.** Email Service → Email Sending → choosejoyoutreach.org → Settings → turn off "Enable email preview". It's on by default, and it keeps a full copy of every form message for about seven days, readable by anyone who can open the account.
 
 **The launch pull request (the maintainer).** The launch build stops while anything is missing or still a placeholder, so its check stays red until everything is ready.

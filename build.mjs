@@ -97,6 +97,12 @@ if (formsOn && !flags.turnstile) problems.push('site.json "turnstileSiteKey" is 
 /* The domain only appears inside if:baseUrl blocks, so it would never be noticed as missing: list it here. */
 if (!flags.baseUrl) missing.add('baseUrl');
 if (flags.baseUrl && !/^https:\/\/[^/\s?#]+$/.test(site.baseUrl)) problems.push('site.json "baseUrl" must look like https://example.org, with no slash at the end.');
+/* The Give page frames the giving form. The security policy (frame-src in headersFile) lets a page frame only
+   Zeffy and Cloudflare's spam check, so a form anywhere else would show an empty box. The page adds Zeffy's embed
+   settings to the address (see give.html), so the address must not have its own. The page also links to Zeffy's
+   full page for Apple Pay, which embedded Zeffy forms don't offer, so that link must not be the embed address. */
+if (flags.givingForm && !/^https:\/\/www\.zeffy\.com\/[^\s"'<>?#]+$/.test(get(site, 'giving.formUrl'))) problems.push(`site.json "giving.formUrl" must be a Zeffy address starting https://www.zeffy.com/, with no spaces and nothing after a ? or # (it is ${JSON.stringify(get(site, 'giving.formUrl'))}): the security policy blocks any other giving form, and the Give page adds Zeffy's settings for sizing the form itself. If the ministry changes giving platforms, update this check and frame-src in build.mjs.`);
+if (flags.givingForm && !/^https:\/\/(?![^?#]*\/embed\/)[^\s"'<>]+$/.test(get(site, 'giving.pageUrl') || '')) problems.push('site.json "giving.pageUrl" must be the giving form\'s full https:// page, not its /embed/ address: the Give page links to it for Apple Pay, which embedded forms don\'t offer.');
 /* Cloudflare's public test keys pass any visitor, so they must never reach the live site. Cloudflare's local
    server ("npm run dev", which sets WRANGLER_COMMAND=dev) may use them: it publishes nothing. */
 const localServer = process.env.WRANGLER_COMMAND === 'dev';

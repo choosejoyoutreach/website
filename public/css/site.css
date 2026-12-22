@@ -101,7 +101,8 @@
 
 /* 2. Base ------------------------------------------------------------------ */
 *, *::before, *::after { box-sizing: border-box; }
-html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+/* scroll-padding keeps anything scrolled to or focused (an anchor, a field inside the giving form) clear of the fixed header. */
+html { scroll-behavior: smooth; scroll-padding-top: calc(var(--header-h) + env(safe-area-inset-top, 0px) + 1rem); -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 html.nav-locked { overflow: hidden; }
 body {
   margin: 0;
@@ -121,7 +122,7 @@ ul, ol, dl, dd, figure, blockquote { margin: 0; padding: 0; }
 ul, ol { list-style: none; }
 a { color: inherit; }
 strong { font-weight: 500; color: var(--text); }
-[id] { scroll-margin-top: calc(var(--header-h) + 1.5rem); }
+[id] { scroll-margin-top: .5rem; }
 ::selection { background: var(--teal); color: var(--night-1); }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 4px; border-radius: var(--radius); }
 #main:focus { outline: none; }
@@ -310,7 +311,7 @@ strong { font-weight: 500; color: var(--text); }
   html:not(.js) .site-nav { position: static; order: 3; flex-basis: 100%; height: auto; padding: 0; overflow: visible; background: none; visibility: visible; opacity: 1; }
   html:not(.js) .site-nav ul { display: flex; flex-wrap: wrap; column-gap: var(--s-5); }
   html:not(.js) .site-nav a { padding: .875rem 0; border: 0; font: 500 var(--fs-small)/1 var(--sans); }
-  html:not(.js) [id] { scroll-margin-top: 9rem; }
+  html:not(.js) { scroll-padding-top: calc(10.5rem + env(safe-area-inset-top, 0px)); }
 }
 @media (min-width: 60em) {
   .nav-toggle, .site-nav__note, .site-nav__extra { display: none; }
@@ -870,6 +871,13 @@ strong { font-weight: 500; color: var(--text); }
 .give-card__embed { margin-top: var(--s-5); }
 .give-card__embed iframe { display: block; width: 100%; height: 72rem; border: 0; }
 @media (max-width: 37.49em) { .give-card__embed iframe { height: 84rem; } }
+/* The Give page's script (in give.html) loads the form and marks the card is-live. It sets the frame to the height
+   Zeffy's form reports at every step, starting about as tall as the first step; if the form hasn't reported within
+   10 seconds, it brings back the fixed heights above and the form scrolls inside the frame. If that script can't
+   run, the form can't load either, so the card shows a note instead of an empty frame. This depends only on that
+   script, so an error in site.js can't hide a form that is working. */
+.give-card.is-live .give-card__embed:not(.is-unsized) iframe { height: 36rem; }
+.give-card:not(.is-live) .give-card__embed, .give-card:not(.is-live) .give-card__live, .give-card.is-live .give-card__nojs { display: none; }
 .give-card .link-arrow { margin-top: var(--s-4); }
 .give-card .note { margin-top: var(--s-4); }
 @media (min-width: 60em) {
