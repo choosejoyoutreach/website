@@ -23,8 +23,47 @@
 <!--if:givingForm-->
           <p>Give once or every&nbsp;month.</p>
           <div class="give-card__embed">
-            <iframe title="Donation form" src="{{site.giving.formUrl}}?embed-version=v2&amp;embedId=give" allow="payment *" allowpaymentrequest allowtransparency="true"></iframe>
+            <iframe title="Donation form" data-src="{{site.giving.formUrl}}?embed-version=v2&amp;embedId=give" allowpaymentrequest allowtransparency="true"></iframe>
           </div>
+          <noscript><p class="note">Our giving form needs JavaScript, which is turned off in this browser. Turn it on to give online, or see <a class="text-link" href="#ways">other ways to&nbsp;give</a>.</p></noscript>
+          <script>
+/* Loads the giving form the way Zeffy's own embed script does (zeffy.com/embed/v2/zeffy-embed.js), and fits the
+   frame to the form. With embed-version=v2 in its address, the form posts messages from https://www.zeffy.com: its
+   height whenever it changes, and when the donor reaches another step or the thank-you screen. This runs before the
+   form loads, so no message is missed. It acts only on messages from the form's own frame, and a message can only
+   set the frame's height or bring the form back into view. */
+(function () {
+  var embed = document.querySelector('.give-card__embed');
+  var frame = embed && embed.querySelector('iframe');
+  var header = document.querySelector('.site-header');
+  if (!frame) return;
+  var sized = false;
+  window.addEventListener('message', function (e) {
+    if (e.origin !== 'https://www.zeffy.com' || e.source !== frame.contentWindow) return;
+    var data = e.data;
+    if (!data || typeof data !== 'object' || typeof data.type !== 'string') return;
+    if (data.type === 'zeffy-embed:resized') {
+      var height = Math.ceil(Number(data.height));
+      if (height > 0 && height < 10000) { frame.style.height = height + 'px'; sized = true; }
+    }
+    /* After Continue, Back or Donate, if the top of the form has scrolled out of sight, bring it back so the donor
+       sees the new step or the thank-you screen. Zeffy centres its thank-you animation in the form, so that one is
+       centred on screen. */
+    var animation = data.type === 'zeffy-embed:thank-you-animation-shown';
+    if (animation || data.type === 'zeffy-embed:step-changed' || data.type === 'zeffy-embed:thank-you-page-shown') {
+      var clear = header ? header.getBoundingClientRect().bottom : 0;
+      if (embed.getBoundingClientRect().top < clear) embed.scrollIntoView({ block: animation ? 'center' : 'start' });
+    }
+  });
+  /* If the form hasn't reported a height within 10 seconds, the frame takes a taller fixed height and the form
+     scrolls inside it, until a report arrives. */
+  window.setTimeout(function () { if (!sized) embed.classList.add('is-unsized'); }, 10000);
+  /* Like Zeffy's own embed, turn off express checkout on iPhones. */
+  var src = frame.getAttribute('data-src');
+  if (/iPhone|iPod/i.test(navigator.userAgent)) src += '&disableExpressCheckout=true';
+  frame.src = src;
+})();
+          </script>
           <p class="note">Our giving form is run by Zeffy, a free platform for nonprofits, so 100% of your gift reaches us. Zeffy is funded by optional contributions from donors: at checkout it suggests one, separate from your gift. You can choose a different contribution amount by selecting “Other” in the&nbsp;dropdown.</p>
           <a class="link-arrow" href="{{site.giving.pageUrl}}" target="_blank" rel="noopener"><span>Prefer Apple Pay? Open our secure giving page</span>{{> icon-external}}<span class="visually-hidden"> (opens in a new tab)</span></a>
 <!--/if:givingForm-->

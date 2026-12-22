@@ -34,7 +34,9 @@ What it costs: GitHub and Cloudflare are free at this size. Page views are unlim
 
 If both are emptied, the Give, Questions and Privacy pages switch back to the wording for giving through Somebody Cares Malawi (`partnerUrl`).
 
-The form's frame fits the form exactly. The Give page adds `embed-version=v2` and an `embedId` to the form's address, which asks Zeffy's form for the messages Zeffy's own embed script uses: the form reports its height whenever it changes, and `public/js/site.js` sets the frame to that height, accepting messages only from the form's own frame on `https://www.zeffy.com`. So `formUrl` must have nothing after a `?` or `#`, and the build checks this. If the form hasn't reported within 10 seconds, or the script doesn't run, the frame keeps a fixed height and the form scrolls inside it: giving still works.
+The form's frame fits the form exactly. A short script in `src/pages/give.html` loads the form the way Zeffy's own embed script does. It adds `embed-version=v2` and an `embedId` to the form's address, so the form reports its height whenever it changes, and sets the frame to that height, accepting messages only from the form's own frame on `https://www.zeffy.com`. It brings the form back into view after each step and on the thank-you screen, and, like Zeffy's script, turns off express checkout on iPhones. The frame has Zeffy's own settings (`allowpaymentrequest`, and no `allow`). So `formUrl` must have nothing after a `?` or `#`, and the build checks this. If the form hasn't reported a height within 10 seconds, the frame takes a fixed height (72rem, or 84rem on phones) and the form scrolls inside it until a report arrives. Zeffy's form needs JavaScript; without it, the Give page shows a note pointing to the other ways to give.
+
+One limit is the same in Zeffy's own embed: if a donor's bank asks them to confirm the payment, that check appears in the middle of the form, which on a phone can be well above the Donate button. A donor who sees the form dim after pressing Donate should scroll up.
 
 ## Commands
 
