@@ -22,10 +22,10 @@
           <h2 class="give-card__title">Make a gift</h2>
 <!--if:givingForm-->
           <p>Give once or every&nbsp;month.</p>
+          <a class="link-arrow give-card__live" href="{{site.giving.pageUrl}}" target="_blank" rel="noopener"><span>Prefer Apple Pay? Open our secure giving page</span>{{> icon-external}}<span class="visually-hidden"> (opens in a new tab)</span></a>
           <div class="give-card__embed">
             <iframe title="Donation form" data-src="{{site.giving.formUrl}}?embed-version=v2&amp;embedId=give" allowpaymentrequest allowtransparency="true"></iframe>
           </div>
-          <noscript><p class="note">Our giving form needs JavaScript, which is turned off in this browser. Turn it on to give online, or see <a class="text-link" href="#ways">other ways to&nbsp;give</a>.</p></noscript>
           <script>
 /* Loads the giving form the way Zeffy's own embed script does (zeffy.com/embed/v2/zeffy-embed.js), and fits the
    frame to the form. With embed-version=v2 in its address, the form posts messages from https://www.zeffy.com: its
@@ -62,10 +62,14 @@
   var src = frame.getAttribute('data-src');
   if (/iPhone|iPod/i.test(navigator.userAgent)) src += '&disableExpressCheckout=true';
   frame.src = src;
+  /* The card shows the form, and the notes about it, only once the form is loading (see site.css). */
+  var card = embed.closest('.give-card');
+  if (card) card.classList.add('is-live');
 })();
           </script>
-          <p class="note">Our giving form is run by Zeffy, a free platform for nonprofits, so 100% of your gift reaches us. Zeffy is funded by optional contributions from donors: at checkout it suggests one, separate from your gift. You can choose a different contribution amount by selecting “Other” in the&nbsp;dropdown.</p>
-          <a class="link-arrow" href="{{site.giving.pageUrl}}" target="_blank" rel="noopener"><span>Prefer Apple Pay? Open our secure giving page</span>{{> icon-external}}<span class="visually-hidden"> (opens in a new tab)</span></a>
+          <p class="note give-card__nojs">Our giving form needs JavaScript, which isn’t running in this browser. Turn it on to give online, or give <a class="text-link" href="#ways">by check or from a donor-advised&nbsp;fund</a>.</p>
+          <p class="note give-card__live">If your bank asks you to approve the payment, the approval box appears higher up in the&nbsp;form.</p>
+          <p class="note give-card__live">Our giving form is run by Zeffy, a free platform for nonprofits, so 100% of your gift reaches us. Zeffy is funded by optional contributions from donors: at checkout it suggests one, separate from your gift. You can choose a different contribution amount by selecting “Other” in the&nbsp;dropdown.</p>
 <!--/if:givingForm-->
 <!--ifnot:givingForm-->
           <p>For now, online gifts go to our ministry partner in&nbsp;Malawi.</p>

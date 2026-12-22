@@ -183,8 +183,9 @@ test('the giving pages describe the partner\u2019s page until our giving form is
     for (const [, script] of give.matchAll(/<script>([\s\S]*?)<\/script>/g)) {
       assert.ok(headers.includes(`'sha256-${createHash('sha256').update(script, 'utf8').digest('base64')}'`), 'a Give page script is missing from the security policy');
     }
-    /* allowpaymentrequest, like Zeffy's own frame, only works if the site doesn't turn payments off. */
-    assert.doesNotMatch(headers, /Permissions-Policy:[^\n]*\bpayment=\(\)/, 'Permissions-Policy turns off payments inside the giving form');
+    /* allowpaymentrequest, like Zeffy's own frame, delegates payments only if the site declares no payment rule:
+       any payment allowlist without Zeffy, payment=(self) included, turns them off inside the form. */
+    assert.doesNotMatch(headers, /Permissions-Policy:[^\n]*\bpayment=/, 'Permissions-Policy limits payments inside the giving form');
     assert.match(after.read('faq.html'), /Choose “Monthly” on our giving page/);
     assert.match(after.read('privacy.html'), /our giving platform, Zeffy/);
     for (const page of ['give.html', 'faq.html', 'privacy.html']) {
@@ -338,11 +339,17 @@ test('the Give page loads the giving form like Zeffy\u2019s own embed, and only 
   /* Nothing a message carries may become markup or code. */
   assert.doesNotMatch(script, /innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(|new Function/);
   const dataSrc = give.match(/<iframe title="Donation form" data-src="([^"]+)"/)[1].replace(/&amp;/g, '&');
+  /* In a browser the script only finds the frame if it comes after it, and it should run before the notes it hides
+     are shown. Apple Pay donors see their link before they start. */
+  const at = (s) => give.indexOf(s);
+  assert.ok(at('Prefer Apple Pay?') < at('<div class="give-card__embed">'), 'the Apple Pay link comes before the form');
+  assert.ok(at('<div class="give-card__embed">') < at('<iframe title="Donation form"') && at('<iframe title="Donation form"') < at(script), 'the giving script follows the frame');
+  assert.ok(at(script) < at('give-card__nojs') && at(script) < at('If your bank asks'), 'the giving script comes before the notes it switches');
 
   /* Runs the script against a stand-in page, and returns what it did. */
   const load = (userAgent) => {
     const formWindow = {};
-    const did = { scrolls: [], classes: [] };
+    const did = { scrolls: [], classes: [], card: [] };
     let listener, timer, top = 500;
     const frame = { style: {}, contentWindow: formWindow, src: '', getAttribute: (name) => (name === 'data-src' ? dataSrc : null) };
     const embed = {
@@ -350,6 +357,7 @@ test('the Give page loads the giving form like Zeffy\u2019s own embed, and only 
       getBoundingClientRect: () => ({ top }),
       scrollIntoView: (options) => did.scrolls.push(options.block),
       classList: { add: (name) => did.classes.push(name) },
+      closest: (s) => (s === '.give-card' ? { classList: { add: (name) => did.card.push(name) } } : null),
     };
     const header = { getBoundingClientRect: () => ({ bottom: 80 }) };
     const document = { querySelector: (s) => (s === '.give-card__embed' ? embed : s === '.site-header' ? header : null) };
@@ -370,6 +378,8 @@ test('the Give page loads the giving form like Zeffy\u2019s own embed, and only 
   assert.equal(load(iPhone).frame.src, dataSrc + '&disableExpressCheckout=true');
   assert.equal(load(mac).frame.src, dataSrc);
   assert.equal(load(android).frame.src, dataSrc);
+  /* Loading the form marks the card live, which shows the form and its notes and hides the no-JavaScript note. */
+  assert.deepEqual(load(mac).did.card, ['is-live']);
 
   /* Only the form's own frame, on Zeffy's address, can set the height, and only to a sensible number. */
   const form = load(mac);
@@ -401,19 +411,26 @@ test('the Give page loads the giving form like Zeffy\u2019s own embed, and only 
   quiet.timer().fn();
   assert.deepEqual(quiet.did.classes, ['is-unsized']);
 
-  /* The CSS: the frame starts about as tall as the first step; the fallback height fits most of checkout; without
-     JavaScript the empty frame is hidden and the page says why. */
+  /* The CSS: the frame starts about as tall as the first step; the fallback height fits most of checkout. If the
+     script can't run, the empty frame and the notes about the form are hidden and the card says why. This hangs on
+     the Give page's own script only, so an error in site.js (which removes the js class) can't hide a working form. */
   const css = readFileSync(join(ROOT, 'public', 'css', 'site.css'), 'utf8');
   assert.match(css, /\n\.give-card__embed iframe \{[^}]*height: 72rem;/);
-  assert.match(css, /\n\.js \.give-card__embed:not\(\.is-unsized\) iframe \{ height: 36rem; \}/);
-  assert.match(css, /\nhtml:not\(\.js\) \.give-card__embed \{ display: none; \}/);
-  assert.match(give, /<noscript><p class="note">Our giving form needs JavaScript/);
+  assert.match(css, /\n\.give-card\.is-live \.give-card__embed:not\(\.is-unsized\) iframe \{ height: 36rem; \}/);
+  assert.match(css, /\n\.give-card:not\(\.is-live\) \.give-card__embed, \.give-card:not\(\.is-live\) \.give-card__live, \.give-card\.is-live \.give-card__nojs \{ display: none; \}/);
+  assert.doesNotMatch(css, /\.js\)? \.give-card__embed|\.js \.give-card/, 'the giving form must not depend on the js class');
+  assert.match(give, /<p class="note give-card__nojs">Our giving form needs JavaScript, which isn\u2019t running in this browser\./);
+  assert.match(give, /<a class="link-arrow give-card__live" href="https:\/\/www\.zeffy\.com\/donation-form\/example"/);
+  assert.match(give, /<p class="note give-card__live">Our giving form is run by Zeffy/);
+  assert.doesNotMatch(give, /<noscript>/);
 });
 
 test('anchors and focused fields stay clear of the fixed header, counted once', () => {
   const css = readFileSync(join(ROOT, 'public', 'css', 'site.css'), 'utf8');
   assert.match(css, /\nhtml \{[^}]*scroll-padding-top: calc\(var\(--header-h\) \+ env\(safe-area-inset-top, 0px\) \+ 1rem\);/);
   assert.match(css, /\n\[id\] \{ scroll-margin-top: \.5rem; \}/);
+  /* Without JavaScript the header wraps to two rows on phones (151px), so the padding there must clear that. */
+  assert.match(css, /html:not\(\.js\) \{ scroll-padding-top: calc\(10\.5rem \+ env\(safe-area-inset-top, 0px\)\); \}/);
   /* The padding already clears the header: a margin that adds it again would leave a gap twice as tall. */
   assert.doesNotMatch(css, /scroll-margin-top: calc\(var\(--header-h\)/);
 });
