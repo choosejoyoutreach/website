@@ -22,13 +22,13 @@
   },
 
   // Addresses. Cloudflare creates both on deploy; a Custom Domain covers only its exact name, so www needs its own
-  // line. "workers_dev" stays true until both load (with routes present it would otherwise default to false); then a
-  // second change sets it to false. Manage the addresses only here: a deploy replaces any set elsewhere.
+  // line. "workers_dev" is false, so the workers.dev address no longer serves the live site; pull-request previews
+  // still get their own links (see "preview_urls"). Manage the addresses only here: a deploy replaces any set elsewhere.
   "routes": [
     { "pattern": "choosejoyoutreach.org", "custom_domain": true },
     { "pattern": "www.choosejoyoutreach.org", "custom_domain": true }
   ],
-  "workers_dev": true,
+  "workers_dev": false,
   // Each pull request gets its own preview link on workers.dev, which Cloudflare marks noindex. Keep this on after launch.
   "preview_urls": true,
 
