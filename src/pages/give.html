@@ -8,7 +8,12 @@
         <dl class="contact__list">
           <div><dt>Just $60</dt><dd>can feed a child for an entire&nbsp;year.</dd></div>
           <div><dt>95–97%</dt><dd>of every gift reaches those in need. Only credit card fees and administration fees are&nbsp;withheld.</dd></div>
+<!--if:givingForm-->
           <div><dt>Tax-deductible</dt><dd>{{site.legalName}} is a 501(c)(3) nonprofit organization. Gifts are deductible to the extent allowed by law. EIN&nbsp;{{site.ein}}.</dd></div>
+<!--/if:givingForm-->
+<!--ifnot:givingForm-->
+          <div><dt>Tax-deductible</dt><dd>{{site.legalName}} is a 501(c)(3) nonprofit organization, EIN&nbsp;{{site.ein}}. Gifts to us are deductible to the extent allowed by law. For gifts made online, TrustBridge Global’s receipt is your&nbsp;record.</dd></div>
+<!--/ifnot:givingForm-->
         </dl>
       </div>
 
@@ -24,19 +29,10 @@
           <a class="link-arrow" href="{{site.giving.pageUrl}}" target="_blank" rel="noopener"><span>Prefer Apple Pay? Open our secure giving page</span>{{> icon-external}}<span class="visually-hidden"> (opens in a new tab)</span></a>
 <!--/if:givingForm-->
 <!--ifnot:givingForm-->
-          <p>Our secure giving form will appear here at&nbsp;launch.</p>
-          <div class="give-card__slot">
-            <p class="label">The form will let you</p>
-            <ul role="list">
-              <li>give once or every month</li>
-              <li>choose where your gift goes</li>
-              <li>receive your receipt by email right&nbsp;away</li>
-            </ul>
-          </div>
+          <p>For now, online gifts go to our ministry partner in&nbsp;Malawi.</p>
           <div class="give-card__interim">
-            <p>Until then, you can give through our ministry partner in Malawi.</p>
             <a class="btn btn--primary" href="{{site.giving.partnerUrl}}" target="_blank" rel="noopener">Give through Somebody Cares Malawi {{> icon-external}}<span class="visually-hidden"> (opens in a new tab)</span></a>
-            <p class="note">Gifts made there are received by TrustBridge Global for Somebody Cares Ministries, and TrustBridge sends the&nbsp;receipt.</p>
+            <p class="note">Gifts made there are received by TrustBridge Global for Somebody Cares Ministries, and TrustBridge sends the&nbsp;receipt. You can also give <a class="text-link" href="#ways">by check or from a donor-advised&nbsp;fund</a>.</p>
           </div>
 <!--/ifnot:givingForm-->
         </div>
@@ -94,7 +90,12 @@
       <div class="facts facts--4">
         <div class="fact">
           <h3 class="fact__title">Online</h3>
+<!--if:givingForm-->
           <p>Give once or every month using the form above. Your receipt arrives by&nbsp;email.</p>
+<!--/if:givingForm-->
+<!--ifnot:givingForm-->
+          <p>Give on our ministry partner’s secure giving page, <a class="text-link" href="#give-form">linked at the top of this page</a>. Gifts there go to Somebody Cares Ministries, and TrustBridge Global sends your&nbsp;receipt.</p>
+<!--/ifnot:givingForm-->
         </div>
         <div class="fact">
           <h3 class="fact__title">By check</h3>
@@ -121,8 +122,14 @@
       </div>
       <div class="split__body">
         <p class="lead">Choose Joy Outreach has no paid staff. Our work is carried out entirely by&nbsp;volunteers.</p>
+<!--if:givingForm-->
         <p>Gifts are received by {{site.legalName}}, a 501(c)(3) nonprofit organization, and our volunteer board directs them to our work in Malawi with Somebody Cares Ministries and to outreach closer to home. Only credit card fees and administration fees are&nbsp;withheld.</p>
         <p>We honor your choice of fund, and our board keeps final say over how every gift is used. When a goal is fully met, such as our $15,000 village goal, further gifts go where they are needed&nbsp;most.</p>
+<!--/if:givingForm-->
+<!--ifnot:givingForm-->
+        <p>Gifts by check or from a donor-advised fund are received by {{site.legalName}}, a 501(c)(3) nonprofit organization, and our volunteer board directs them to our work in Malawi with Somebody Cares Ministries and to outreach closer to home. Our board keeps final say over how these gifts are used. When a goal is fully met, such as our $15,000 village goal, further gifts go where they are needed&nbsp;most.</p>
+        <p>Gifts made online through our ministry partner’s giving page are received by TrustBridge Global for Somebody Cares&nbsp;Ministries.</p>
+<!--/ifnot:givingForm-->
         <a class="link-arrow" href="team.html"><span>Meet our board</span>{{> icon-arrow}}</a>
       </div>
     </div>

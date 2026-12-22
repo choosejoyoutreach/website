@@ -69,6 +69,17 @@ test('the review build is unchanged: .html links, no host files', () => {
   } finally { p.cleanup(); }
 });
 
+/* The not-found page is shown at any address, so every link starts from the site root, except the skip link,
+   which must stay on the page (a <base> element would send it to the home page). */
+function assertNotFoundLinks(notFound) {
+  assert.doesNotMatch(notFound, /<base\b/);
+  assert.match(notFound, /href="\/give"/);
+  assert.match(notFound, /href="\/css\/site\.css"/);
+  assert.match(notFound, /src="\/js\/site\.js"/);
+  assert.match(notFound, /class="skip-link" href="#main"/);
+  assert.doesNotMatch(notFound, /\s(?:href|src|action)="(?![/#]|https?:|mailto:)/, 'the not-found page still has a relative link');
+}
+
 test('the deploy build before launch: clean links, security headers, kept out of search', () => {
   const p = project({ site: PRELAUNCH });
   try {
@@ -87,7 +98,7 @@ test('the deploy build before launch: clean links, security headers, kept out of
     assert.match(home, /href="give"/);
     assert.match(home, /href="contact\?topic=volunteer#message"/);
     assert.match(b.page('give.html'), /href="\.\/"/);
-    assert.match(b.page('404.html'), /<head>\n<base href="\/">/);
+    assertNotFoundLinks(b.page('404.html'));
     assert.match(b.page('thanks.html'), /<meta name="robots" content="noindex">/);
     /* Crawlers must be let in, or they never see the noindex and could still list a linked address. */
     const robots = readFileSync(join(b.out, 'robots.txt'), 'utf8');
@@ -133,7 +144,42 @@ test('a launch build with every detail in place goes live and can be found', () 
     assert.match(home, /data-forms="live"/);
     assert.match(p.read('contact.html'), /data-sitekey="0x4AAAAAAAexample"/);
     assert.match(p.read('thanks.html'), /<meta name="robots" content="noindex">/);
+    assertNotFoundLinks(p.read('404.html'));
   } finally { p.cleanup(); }
+});
+
+test('the giving pages describe the partner\u2019s page until our giving form is connected, then the form', () => {
+  /* Wording that only fits before launch, or only once the giving form is connected. */
+  const FORM_ONLY = /appear here at|The form will let you|Until then|Choose “Monthly”|Every gift made on our giving page|our giving platform|using the form above|choice of fund|Gifts are received by/;
+  /* Both halves set the giving links themselves, so the test doesn't depend on what src/site.json says today. */
+  const interim = { formUrl: '', pageUrl: '', partnerUrl: 'https://somebodycaresmalawi.com/landing/' };
+  const before = project({ site: { ...LAUNCH, giving: interim }, formFrom: 'website@example.org' });
+  try {
+    const r = before.run(['--deploy', '--out', 'dist']);
+    assert.ok(r.ok, r.log);
+    for (const page of ['give.html', 'faq.html', 'privacy.html']) {
+      const html = before.read(page);
+      assert.doesNotMatch(html, FORM_ONLY, `${page} describes a giving form that isn't connected yet`);
+      assert.match(html, /TrustBridge Global/, `${page} doesn't say who receives online gifts`);
+    }
+    assert.match(before.read('give.html'), /href="https:\/\/somebodycaresmalawi\.com\/landing\/"/);
+  } finally { before.cleanup(); }
+
+  const giving = { formUrl: 'https://www.zeffy.com/embed/donation-form/example', pageUrl: 'https://www.zeffy.com/donation-form/example', partnerUrl: 'https://somebodycaresmalawi.com/landing/' };
+  const after = project({ site: { ...LAUNCH, giving }, formFrom: 'website@example.org' });
+  try {
+    const r = after.run(['--deploy', '--out', 'dist']);
+    assert.ok(r.ok, r.log);
+    const give = after.read('give.html');
+    assert.match(give, /<iframe title="Donation form" src="https:\/\/www\.zeffy\.com\/embed\/donation-form\/example"/);
+    assert.match(give, /using the form above/);
+    assert.match(give, /We honor your choice of fund/);
+    assert.match(after.read('faq.html'), /Choose “Monthly” on our giving page/);
+    assert.match(after.read('privacy.html'), /our giving platform/);
+    for (const page of ['give.html', 'faq.html', 'privacy.html']) {
+      assert.doesNotMatch(after.read(page), /TrustBridge Global/, `${page} still sends online gifts to the partner`);
+    }
+  } finally { after.cleanup(); }
 });
 
 test('the local example settings work with the email binding\u2019s sender lock', () => {

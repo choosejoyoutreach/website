@@ -22,22 +22,46 @@
         </details>
         <details class="faq__item">
           <summary><span>Is my gift tax-deductible?</span><span class="faq__icon" aria-hidden="true"></span></summary>
+<!--if:givingForm-->
           <div class="faq__answer"><p><strong>Yes.</strong> {{site.legalName}} is a 501(c)(3) nonprofit organization, EIN&nbsp;{{site.ein}}. Gifts are tax-deductible to the extent allowed by&nbsp;law.</p></div>
+<!--/if:givingForm-->
+<!--ifnot:givingForm-->
+          <div class="faq__answer"><p><strong>Yes.</strong> {{site.legalName}} is a 501(c)(3) nonprofit organization, EIN&nbsp;{{site.ein}}, and gifts to us are tax-deductible to the extent allowed by law. Gifts made online through our ministry partner’s giving page go to TrustBridge Global, and its receipt is your record for those&nbsp;gifts.</p></div>
+<!--/ifnot:givingForm-->
         </details>
         <details class="faq__item">
           <summary><span>Where does my gift go?</span><span class="faq__icon" aria-hidden="true"></span></summary>
           <div class="faq__answer">
+<!--if:givingForm-->
             <p>Gifts are received by Choose Joy Outreach, and our volunteer board directs them to our work in Malawi with Somebody Cares Ministries and to outreach closer to&nbsp;home. We honor your choice of fund, and our board keeps final say over how every gift is&nbsp;used.</p>
+<!--/if:givingForm-->
+<!--ifnot:givingForm-->
+            <p>Gifts by check or from a donor-advised fund are received by Choose Joy Outreach, and our volunteer board directs them to our work in Malawi with Somebody Cares Ministries and to outreach closer to&nbsp;home. Our board keeps final say over how these gifts are&nbsp;used.</p>
+            <p>Gifts made online through our ministry partner’s giving page are received by TrustBridge Global for Somebody Cares&nbsp;Ministries.</p>
+<!--/ifnot:givingForm-->
             <p>Our goal is to raise $15,000 each year to feed the women and children of one village for a year and provide clean water for a lifetime. Gifts above that can go toward responding to gender-based violence against women, bicycles for the team and volunteers, medical help, emergency food kits, and&nbsp;more.</p>
           </div>
         </details>
         <details class="faq__item">
           <summary><span>Can I give monthly?</span><span class="faq__icon" aria-hidden="true"></span></summary>
+<!--if:givingForm-->
           <div class="faq__answer"><p><strong>Yes.</strong> Choose “Monthly” on our giving page. Just $60 can feed a child for an entire&nbsp;year.</p></div>
+<!--/if:givingForm-->
+<!--ifnot:givingForm-->
+          <div class="faq__answer"><p><strong>Yes.</strong> You can mail a check each month, or set up your bank’s online bill pay to mail one for you. Just $60 can feed a child for an entire&nbsp;year.</p></div>
+<!--/ifnot:givingForm-->
         </details>
         <details class="faq__item">
           <summary><span>Will I get a receipt?</span><span class="faq__icon" aria-hidden="true"></span></summary>
-          <div class="faq__answer"><p><strong>Yes.</strong> Every gift made on our giving page is receipted by email. Please keep your receipts for your tax&nbsp;records.</p></div>
+          <div class="faq__answer">
+<!--if:givingForm-->
+            <p><strong>Yes.</strong> Every gift made on our giving page is receipted by email. Please keep your receipts for your tax&nbsp;records.</p>
+<!--/if:givingForm-->
+<!--ifnot:givingForm-->
+            <p><strong>Yes.</strong> For gifts made online through our ministry partner’s giving page, TrustBridge Global sends the receipt. For gifts by check, we send it. Please keep your receipts for your tax&nbsp;records.</p>
+<!--/ifnot:givingForm-->
+            <p>For a grant from a donor-advised fund, your fund’s sponsor gave you the tax receipt when you gave to the fund, so we send a thank-you&nbsp;instead.</p>
+          </div>
         </details>
         <details class="faq__item">
           <summary><span>Can I give by check or from a donor-advised fund?</span><span class="faq__icon" aria-hidden="true"></span></summary>
