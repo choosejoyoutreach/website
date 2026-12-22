@@ -1,9 +1,9 @@
 {
   "name": "Choose Joy Outreach",
   "legalName": "Choose Joy Outreach",
-  "ein": "",
+  "ein": "43-2843694",
   "email": "info@choosejoyoutreach.org",
-  "mailingAddress": "",
+  "mailingAddress": "706 Greenwood Court, Georgetown, TX 78628",
   "baseUrl": "https://choosejoyoutreach.org",
   "places": "Georgetown, Texas · Lilongwe, Malawi",
   "giving": {
@@ -11,10 +11,10 @@
     "pageUrl": "",
     "partnerUrl": "https://somebodycaresmalawi.com/landing/"
   },
-  "forms": "preview",
+  "forms": "live",
   "formsEndpoint": "/api/form",
-  "turnstileSiteKey": "",
-  "live": false,
+  "turnstileSiteKey": "0x4AAAAAAG7hcBUeS8cUnwX0",
+  "live": true,
   "travelFactsChecked": "December 11, 2026",
   "reviewDate": "December 2026",
   "toAdd": {
