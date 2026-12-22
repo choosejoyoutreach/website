@@ -171,7 +171,7 @@ test('the giving pages describe the partner\u2019s page until our giving form is
     const r = after.run(['--deploy', '--out', 'dist']);
     assert.ok(r.ok, r.log);
     const give = after.read('give.html');
-    assert.match(give, /<iframe title="Donation form" src="https:\/\/www\.zeffy\.com\/embed\/donation-form\/example"/);
+    assert.match(give, /<iframe title="Donation form" src="https:\/\/www\.zeffy\.com\/embed\/donation-form\/example\?embed-version=v2&amp;embedId=give"/);
     assert.match(give, /using the form above/);
     assert.match(give, /href="https:\/\/www\.zeffy\.com\/donation-form\/example"[^>]*><span>Prefer Apple Pay\?/);
     assert.match(after.read('faq.html'), /Choose “Monthly” on our giving page/);
@@ -191,6 +191,7 @@ test('the build stops if the giving form is not a Zeffy address, or its full pag
   const cases = [
     { giving: { formUrl: 'https://example.org/embed/form', pageUrl: 'https://example.org/form' }, error: /"giving\.formUrl" must be a Zeffy address/ },
     { giving: { formUrl: 'http://www.zeffy.com/embed/donation-form/example', pageUrl: 'https://www.zeffy.com/donation-form/example' }, error: /"giving\.formUrl" must be a Zeffy address/ },
+    { giving: { formUrl: 'https://www.zeffy.com/embed/donation-form/example?lang=fr', pageUrl: 'https://www.zeffy.com/donation-form/example' }, error: /"giving\.formUrl" must be a Zeffy address/ },
     { giving: { formUrl: 'https://www.zeffy.com/embed/donation-form/example', pageUrl: '' }, error: /"giving\.pageUrl" must be/ },
   ];
   for (const { giving, error } of cases) {
@@ -312,8 +313,9 @@ test('the Give page script listens only to the giving form\u2019s own frame, and
   const js = readFileSync(join(ROOT, 'public', 'js', 'site.js'), 'utf8');
   assert.match(js, /if \(e\.origin !== 'https:\/\/www\.zeffy\.com' \|\| e\.source !== frame\.contentWindow\) return;/);
   assert.doesNotMatch(js, /innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(|new Function/);
-  /* Without the script (or if it stops), the frame keeps a height that fits most of checkout. */
+  assert.match(js, /data\.type === 'zeffy-embed:resized'/);
+  /* Without the script, or if the form never reports its height, the frame keeps a height that fits most of checkout. */
   const css = readFileSync(join(ROOT, 'public', 'css', 'site.css'), 'utf8');
   assert.match(css, /\n\.give-card__embed iframe \{[^}]*height: 72rem;/);
-  assert.match(css, /\n\.js \.give-card__embed\.is-checkout iframe \{ height: 127rem; \}/);
+  assert.match(css, /\n\.js \.give-card__embed:not\(\.is-unsized\) iframe \{ height: 36rem; \}/);
 });

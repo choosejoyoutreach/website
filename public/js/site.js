@@ -116,24 +116,30 @@
       });
     }
 
-    /* Give page: Zeffy's giving form tells the page each time the donor moves to another step. The frame
-       then fits that step (choosing an amount is short and checkout is long: see .give-card__embed in
-       site.css), and if the top of the frame has scrolled out of sight, the page brings it back so the
-       donor sees where the new step starts. Only messages from the form's own frame count. Without them
-       the form still works: the frame keeps its first height and checkout scrolls inside it. */
+    /* Give page: the frame fits Zeffy's giving form exactly. The page asks the form for Zeffy's embed messages
+       (embed-version=v2 in its address, see give.html), the ones Zeffy's own embed script uses: the form
+       reports its height whenever it changes, and when the donor reaches another step or the thank-you page.
+       If the top of the frame has scrolled out of sight then, the page brings it back so the donor sees
+       where the new step starts. Only messages from the form's own frame count. If the form hasn't reported
+       within 10 seconds, the frame goes back to a fixed height and the form scrolls inside it. */
     var embed = d.querySelector('.give-card__embed');
     var frame = embed && embed.querySelector('iframe');
     if (frame) {
+      var heard = false;
+      window.setTimeout(function () { if (!heard) embed.classList.add('is-unsized'); }, 10000);
       window.addEventListener('message', function (e) {
         if (e.origin !== 'https://www.zeffy.com' || e.source !== frame.contentWindow) return;
         var data = e.data;
-        if (typeof data === 'string') {
-          try { data = JSON.parse(data); } catch (x) { return; }
+        if (!data || typeof data !== 'object' || typeof data.type !== 'string') return;
+        if (data.type === 'zeffy-embed:connected') heard = true;
+        if (data.type === 'zeffy-embed:resized') {
+          var height = Math.ceil(Number(data.height));
+          if (height > 0 && height < 10000) { frame.style.height = height + 'px'; heard = true; }
         }
-        if (!data || data.type !== 'zeffy-embed:step-changed' || typeof data.step !== 'string') return;
-        embed.classList.toggle('is-checkout', data.step !== 'selection' && data.step !== 'pushMonthly');
-        var clear = header ? header.getBoundingClientRect().bottom : 0;
-        if (d.activeElement === frame && embed.getBoundingClientRect().top < clear) embed.scrollIntoView({ block: 'start' });
+        if (data.type === 'zeffy-embed:step-changed' || data.type === 'zeffy-embed:thank-you-page-shown') {
+          var clear = header ? header.getBoundingClientRect().bottom : 0;
+          if (d.activeElement === frame && embed.getBoundingClientRect().top < clear) embed.scrollIntoView({ block: 'start' });
+        }
       });
     }
 
