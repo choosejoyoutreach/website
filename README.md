@@ -16,7 +16,7 @@ What it costs: GitHub and Cloudflare are free at this size. Page views are unlim
 
 | What | Where |
 |---|---|
-| Organisation details: name, EIN, email, mailing address, domain, giving links | `src/site.json` |
+| Organisation details: name, EIN, email, mailing address, domain, giving links (see below) | `src/site.json` |
 | Pages, one file each | `src/pages/` |
 | Header, footer and shared blocks | `src/partials/` |
 | Look and feel | `public/css/site.css` |
@@ -25,6 +25,13 @@ What it costs: GitHub and Cloudflare are free at this size. Page views are unlim
 | Cloudflare settings | `wrangler.jsonc` |
 | Checks that run before anything is published | `tests/` |
 | Monthly update proposals for Cloudflare's tool | `.github/dependabot.yml` |
+
+**Giving links.** The Give page shows the ministry's Zeffy donation form, connected on 22 December 2026 through two settings under `giving` in `src/site.json`:
+
+- `formUrl`: the form's embed address (`https://www.zeffy.com/en-US/embed/donation-form/…`). The site's security rules allow only `https://www.zeffy.com` to be shown inside a page, and the build stops on any other address.
+- `pageUrl`: the form's full Zeffy page. The Give page links to it for Apple Pay, which Zeffy doesn't offer inside an embedded form.
+
+If both are emptied, the Give, Questions and Privacy pages switch back to the wording for giving through Somebody Cares Malawi (`partnerUrl`).
 
 ## Commands
 
@@ -123,7 +130,7 @@ Until launch day, Cloudflare publishes the **review draft**:
 3. **Secrets.** In the Worker → Settings → Variables and Secrets, add two secrets:
    - `TURNSTILE_SECRET`: the widget's secret key.
    - `FORM_TO`: the inbox from step 2. Separate several with commas. It's a secret so that personal addresses stay out of this public repository.
-4. **HTTPS.** SSL/TLS → Edge Certificates → turn on Always Use HTTPS.
+4. **HTTPS.** SSL/TLS → Edge Certificates → turn on Always Use HTTPS, and set Minimum TLS Version to TLS 1.2 (done on 21 December 2026). TLS 1.0 and 1.1 are retired, and every current browser uses 1.2 or newer.
 5. **Email preview off.** Email Service → Email Sending → choosejoyoutreach.org → Settings → turn off "Enable email preview". It's on by default, and it keeps a full copy of every form message for about seven days, readable by anyone who can open the account.
 
 **The launch pull request (the maintainer).** The launch build stops while anything is missing or still a placeholder, so its check stays red until everything is ready.

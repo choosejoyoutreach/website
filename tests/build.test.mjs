@@ -173,13 +173,34 @@ test('the giving pages describe the partner\u2019s page until our giving form is
     const give = after.read('give.html');
     assert.match(give, /<iframe title="Donation form" src="https:\/\/www\.zeffy\.com\/embed\/donation-form\/example"/);
     assert.match(give, /using the form above/);
-    assert.match(give, /We honor your choice of fund/);
+    assert.match(give, /href="https:\/\/www\.zeffy\.com\/donation-form\/example"[^>]*><span>Prefer Apple Pay\?/);
     assert.match(after.read('faq.html'), /Choose “Monthly” on our giving page/);
-    assert.match(after.read('privacy.html'), /our giving platform/);
+    assert.match(after.read('privacy.html'), /our giving platform, Zeffy/);
+    /* Zeffy's terms forbid wording meant to discourage its optional contribution. */
+    assert.doesNotMatch(give, /enter&nbsp;0|enter 0|To skip it/);
     for (const page of ['give.html', 'faq.html', 'privacy.html']) {
-      assert.doesNotMatch(after.read(page), /TrustBridge Global/, `${page} still sends online gifts to the partner`);
+      const html = after.read(page);
+      assert.doesNotMatch(html, /TrustBridge Global/, `${page} still sends online gifts to the partner`);
+      /* Our Zeffy form has no choice of fund, so no page may promise one. */
+      assert.doesNotMatch(html, /choice of fund|where your gift(?:&nbsp;|\s)goes/, `${page} promises a choice of fund the form doesn't offer`);
     }
   } finally { after.cleanup(); }
+});
+
+test('the build stops if the giving form is not a Zeffy address, or its full page is missing', () => {
+  const cases = [
+    { giving: { formUrl: 'https://example.org/embed/form', pageUrl: 'https://example.org/form' }, error: /"giving\.formUrl" must be a Zeffy address/ },
+    { giving: { formUrl: 'http://www.zeffy.com/embed/donation-form/example', pageUrl: 'https://www.zeffy.com/donation-form/example' }, error: /"giving\.formUrl" must be a Zeffy address/ },
+    { giving: { formUrl: 'https://www.zeffy.com/embed/donation-form/example', pageUrl: '' }, error: /"giving\.pageUrl" must be/ },
+  ];
+  for (const { giving, error } of cases) {
+    const p = project({ site: { ...LAUNCH, giving: { partnerUrl: 'https://somebodycaresmalawi.com/landing/', ...giving } }, formFrom: 'website@example.org' });
+    try {
+      const r = p.run(['--deploy', '--out', 'dist']);
+      assert.equal(r.ok, false, `${giving.formUrl} | ${giving.pageUrl}: ${r.log}`);
+      assert.match(r.log, error);
+    } finally { p.cleanup(); }
+  }
 });
 
 test('the local example settings work with the email binding\u2019s sender lock', () => {
